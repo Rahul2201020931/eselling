@@ -10,6 +10,25 @@ import ListingCard from '../components/ListingCard.jsx';
 import ShareButtons from '../components/ShareButtons.jsx';
 import Stars from '../components/Stars.jsx';
 import { LazyMapView } from '../components/LazyMap.jsx';
+import { formatDistance, loadLocation } from '../location.js';
+
+// Nepali mobile numbers for WhatsApp / Viber links: 98XXXXXXXX -> 97798XXXXXXXX.
+const intlNumber = (phone) => {
+  const digits = String(phone).replace(/\D/g, '');
+  if (digits.startsWith('977')) return digits;
+  return digits.length === 10 && digits.startsWith('9') ? `977${digits}` : digits;
+};
+
+// Straight-line km from the visitor's saved location to the ad (pin, or district centre).
+function distanceTo(listing, centers) {
+  const me = loadLocation();
+  if (me?.mode !== 'near' || !me.lat) return null;
+  const spot = listing.pin ?? (centers?.[listing.location?.district] ? { lat: centers[listing.location.district][0], lng: centers[listing.location.district][1] } : null);
+  if (!spot) return null;
+  const rad = Math.PI / 180;
+  const a = Math.sin(((spot.lat - me.lat) * rad) / 2) ** 2 + Math.cos(me.lat * rad) * Math.cos(spot.lat * rad) * Math.sin(((spot.lng - me.lng) * rad) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
 
 export default function ListingDetail() {
   const { id } = useParams();
@@ -86,7 +105,7 @@ export default function ListingDetail() {
     run(async () => {
       await api.post(`/listings/${id}/renew`);
       await reload();
-    }, 'Renewed for another 30 days');
+    }, `Renewed for another ${meta?.adLifetimeDays ?? 9} days`);
 
   const sendReport = async (e) => {
     e.preventDefault();
@@ -137,9 +156,19 @@ export default function ListingDetail() {
         <p className="muted">
           {label(listing.category)} › {label(listing.subcategory)} · {t(listing.condition)} · {listing.location.district}
           {listing.location.area ? `, ${listing.location.area}` : ''} · {timeAgo(listing.refreshedAt || listing.createdAt)}
+          {distanceTo(listing, meta?.districtCenters) !== null && (
+            <span className="distance-inline"> · 📍 {formatDistance(distanceTo(listing, meta?.districtCenters))} {t('from you')}</span>
+          )}
         </p>
         <p className="muted small-text">
           {listing.views} {t('Views').toLowerCase()} · {listing.favoritesCount} {t('Saves').toLowerCase()}
+          {state === 'active' && listing.expiresAt && (
+            <>
+              {' · '}
+              {t('Expires on')} {new Date(listing.expiresAt).toLocaleDateString()}
+              {left !== null && ` (${left === 0 ? t('today') : `${left} ${left === 1 ? t('day left') : t('days left')}`})`}
+            </>
+          )}
         </p>
 
         {fields.some((f) => listing.attributes?.[f.key] !== undefined) && (
@@ -181,20 +210,35 @@ export default function ListingDetail() {
         {!isOwner && state === 'active' && (
           <div className="actions">
             {user ? (
-              <button onClick={startChat}>{t('Chat with seller')}</button>
+              <button className="big-action" onClick={startChat}>
+                💬 {t('Chat with seller')}
+              </button>
             ) : (
-              <Link className="button" to="/login">
+              <Link className="button big-action" to="/login">
                 {t('Log in to chat')}
               </Link>
             )}
             {listing.showPhone ? (
               contact ? (
-                <p className="contact">
-                  {contact.name}: <a href={`tel:${contact.phone}`}>{contact.phone}</a>
-                </p>
+                <div className="contact">
+                  <span>
+                    {contact.name}: <strong>{contact.phone}</strong>
+                  </span>
+                  <span className="contact-links">
+                    <a className="button secondary small" href={`tel:${contact.phone}`}>
+                      📞 {t('Call')}
+                    </a>
+                    <a className="button small whatsapp" href={`https://wa.me/${intlNumber(contact.phone)}?text=${encodeURIComponent(`Hi, is "${listing.title}" still available?`)}`} target="_blank" rel="noreferrer">
+                      WhatsApp
+                    </a>
+                    <a className="button small viber" href={`viber://chat?number=%2B${intlNumber(contact.phone)}`}>
+                      Viber
+                    </a>
+                  </span>
+                </div>
               ) : user ? (
                 <button className="secondary" onClick={showPhone}>
-                  {t('Show phone number')}
+                  📞 {t('Show phone number')}
                 </button>
               ) : null
             ) : (

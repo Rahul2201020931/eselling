@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const notificationSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    type: { type: String, enum: ['saved-search', 'review', 'moderation', 'system'], required: true },
+    type: { type: String, enum: ['saved-search', 'review', 'moderation', 'system', 'price-drop'], required: true },
     title: { type: String, required: true, maxlength: 150 },
     body: { type: String, maxlength: 300 },
     link: String, // page inside the site, e.g. /listings/123

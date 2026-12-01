@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CATEGORIES, CATEGORY_TREE, CONDITIONS, PROVINCES } from '../constants.js';
-import { liveFilter } from '../models/Listing.js';
+import { CATEGORIES, CATEGORY_TREE, CONDITIONS, PROVINCES, SEARCH_SYNONYMS } from '../constants.js';
+import { Listing, liveFilter } from '../models/Listing.js';
 
 const num = z.coerce.number();
 
@@ -20,19 +20,45 @@ export const searchSchema = z.object({
   seller: z.string().optional(),
   lat: num.min(-90).max(90).optional(),
   lng: num.min(-180).max(180).optional(),
-  radiusKm: num.min(1).max(500).default(25),
-  sort: z.enum(['newest', 'price_asc', 'price_desc', 'relevance']).default('newest'),
+  radiusKm: num.min(1).max(1000).optional(), // empty = any distance
+  sort: z.enum(['newest', 'nearest', 'price_asc', 'price_desc', 'relevance']).optional(),
   page: num.int().min(1).default(1),
   limit: num.int().min(1).max(50).default(20),
 });
 
 const escapeRegex = (s) => s.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
 
+// Split a search into words and give each word its synonyms, so "bike" also finds "motorcycle".
+export function searchWords(q = '') {
+  return String(q)
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length > 0)
+    .slice(0, 8)
+    .map((w) => {
+      const group = SEARCH_SYNONYMS.find((g) => g.includes(w));
+      return group ? [...new Set([w, ...group])] : [w];
+    });
+}
+
+// One regex per word: any of its spellings, anywhere in the text. Partial words work ("iph" finds iPhone).
+export const wordRegex = (alternatives) => new RegExp(alternatives.map(escapeRegex).join('|'), 'i');
+
+const TEXT_FIELDS = ['title', 'description', 'subcategory', 'attributes.brand', 'attributes.model'];
+
 // Turn search params into a MongoDB filter. `raw` is req.query, used for the
 // category-specific filters named attr.<key> (select: exact) and attr.<key>.min / .max (number).
 export function buildFilter(f, raw = {}) {
   const filter = liveFilter();
-  if (f.q) filter.$text = { $search: f.q };
+  if (f.q) {
+    const words = searchWords(f.q);
+    if (words.length) {
+      filter.$and = words.map((alts) => {
+        const rx = wordRegex(alts);
+        return { $or: TEXT_FIELDS.map((field) => ({ [field]: rx })) };
+      });
+    }
+  }
   if (f.category) filter.category = f.category;
   if (f.subcategory) filter.subcategory = f.subcategory;
   if (f.province) filter['location.province'] = f.province;
@@ -48,9 +74,9 @@ export function buildFilter(f, raw = {}) {
     if (f.maxPrice !== undefined) filter.price.$lte = f.maxPrice;
   }
 
-  // Nearby: ads whose map pin is inside the radius. (Ads without a pin do not match.)
-  if (f.lat !== undefined && f.lng !== undefined) {
-    filter.coordinates = { $geoWithin: { $centerSphere: [[f.lng, f.lat], f.radiusKm / 6378.1] } };
+  // Nearby: ads within the radius (pin or district centre). Sorting by distance is done in runSearch.
+  if (hasPoint(f) && f.radiusKm && effectiveSort(f) !== 'nearest') {
+    filter.geo = { $geoWithin: { $centerSphere: [[f.lng, f.lat], f.radiusKm / 6378.1] } };
   }
 
   // Category-specific filters, only for fields the category defines as filterable.
@@ -78,6 +104,88 @@ export function buildFilter(f, raw = {}) {
   return filter;
 }
 
+const hasPoint = (f) => f.lat !== undefined && f.lng !== undefined;
+
+// With a location and no sort chosen, nearest comes first. Nearest without a location falls back to newest.
+export function effectiveSort(f) {
+  if (f.sort === 'nearest') return hasPoint(f) ? 'nearest' : 'newest';
+  if (f.sort === 'relevance') return f.q ? 'relevance' : 'newest';
+  return f.sort || (hasPoint(f) ? 'nearest' : 'newest');
+}
+
+// Straight-line distance in km between two [lng, lat] points.
+export function distanceKm([lng1, lat1], [lng2, lat2]) {
+  const rad = Math.PI / 180;
+  const a =
+    Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+
+const SORTS = {
+  newest: { refreshedAt: -1, createdAt: -1, _id: -1 },
+  price_asc: { price: 1, _id: -1 },
+  price_desc: { price: -1, _id: -1 },
+  relevance: { titleHits: -1, refreshedAt: -1, _id: -1 },
+};
+
+// Run a search and return one page. Each item gets distanceKm when a location was given.
+export async function runSearch(f, raw = {}) {
+  const filter = buildFilter(f, raw);
+  const sort = effectiveSort(f);
+  const point = hasPoint(f) ? [f.lng, f.lat] : null;
+
+  const stages = [];
+  if (sort === 'nearest') {
+    // $geoNear must be first; it sorts by distance and can limit the radius itself.
+    stages.push({
+      $geoNear: {
+        near: { type: 'Point', coordinates: point },
+        distanceField: 'distanceM',
+        key: 'geo',
+        query: filter,
+        spherical: true,
+        ...(f.radiusKm ? { maxDistance: f.radiusKm * 1000 } : {}),
+      },
+    });
+  } else {
+    stages.push({ $match: filter });
+    if (sort === 'relevance') {
+      // Ads whose title contains the words come before ads that only mention them in the description.
+      const words = searchWords(f.q);
+      stages.push({
+        $addFields: {
+          titleHits: { $add: words.map((alts) => ({ $cond: [{ $regexMatch: { input: '$title', regex: wordRegex(alts) } }, 1, 0] })) },
+        },
+      });
+    }
+    stages.push({ $sort: SORTS[sort] });
+  }
+
+  stages.push({
+    $facet: {
+      items: [
+        { $skip: (f.page - 1) * f.limit },
+        { $limit: f.limit },
+        { $project: { description: 0, attributes: 0, moderationNote: 0, titleHits: 0 } },
+        { $lookup: { from: 'users', localField: 'seller', foreignField: '_id', as: 'seller', pipeline: [{ $project: { name: 1, avatar: 1 } }] } },
+        { $set: { seller: { $first: '$seller' } } },
+      ],
+      total: [{ $count: 'n' }],
+    },
+  });
+
+  const [result] = await Listing.aggregate(stages);
+  const total = result.total[0]?.n ?? 0;
+  const items = result.items.map((item) => {
+    const { distanceM, ...rest } = item;
+    const geo = item.geo?.coordinates;
+    const d = distanceM !== undefined ? distanceM / 1000 : point && geo ? distanceKm(point, geo) : undefined;
+    return { ...rest, distanceKm: d === undefined ? undefined : Math.round(d * 10) / 10 };
+  });
+  return { items, total, page: f.page, pages: Math.ceil(total / f.limit), sort };
+}
+
 // Same rules as buildFilter, but applied in JavaScript to one new listing.
 // Used to decide which saved searches should get an alert.
 export function listingMatchesSearch(listing, params = {}) {
@@ -91,9 +199,9 @@ export function listingMatchesSearch(listing, params = {}) {
   if (p.maxPrice !== undefined && p.maxPrice !== '' && listing.price > Number(p.maxPrice)) return false;
   if (p.withPhotos === 'true' && !listing.images?.length) return false;
   if (p.q) {
-    const hay = `${listing.title} ${listing.description}`.toLowerCase();
-    // every word of the search must appear somewhere in the ad
-    if (!String(p.q).toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w))) return false;
+    const hay = `${listing.title} ${listing.description} ${listing.subcategory} ${listing.attributes?.brand ?? ''} ${listing.attributes?.model ?? ''}`.toLowerCase();
+    // every word of the search (or one of its synonyms) must appear somewhere in the ad
+    if (!searchWords(p.q).every((alts) => alts.some((w) => hay.includes(w)))) return false;
   }
   return true;
 }

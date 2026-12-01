@@ -1,4 +1,5 @@
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { useData } from './data.jsx';
 import { useI18n } from './i18n.jsx';
@@ -23,43 +24,111 @@ function Header() {
   return (
     <header className="header">
       <Link to="/" className="logo">
-        Eselling
+        <span className="logo-mark">e</span>Eselling
       </Link>
       <nav>
-        <button className="secondary small lang" onClick={() => setLang(lang === 'en' ? 'ne' : 'en')} title="Language">
-          {lang === 'en' ? 'ने' : 'EN'}
+        <button className="secondary small lang" onClick={() => setLang(lang === 'en' ? 'ne' : 'en')} title="Language / भाषा">
+          {lang === 'en' ? 'नेपाली' : 'English'}
         </button>
-        {user ? (
-          <>
-            {user.role === 'admin' && <Link to="/admin">Admin</Link>}
-            <Link to="/chats" className="with-count">
-              {t('Chats')}
-              {unreadChats > 0 && <span className="count">{unreadChats}</span>}
-            </Link>
-            <Link to="/notifications" className="with-count" aria-label={t('Notifications')}>
-              🔔{unreadNotifs > 0 && <span className="count">{unreadNotifs}</span>}
-            </Link>
-            <Link to="/my-ads">{t('My ads')}</Link>
-            <Link to="/profile">{user.name}</Link>
-            <button
-              className="link"
-              onClick={async () => {
-                await logout();
-                navigate('/');
-              }}
-            >
-              {t('Log out')}
-            </button>
-          </>
-        ) : (
-          <Link to="/login">{t('Log in')}</Link>
+        {user && (
+          <Link to="/notifications" className="with-count bell" aria-label={t('Notifications')}>
+            🔔{unreadNotifs > 0 && <span className="count">{unreadNotifs}</span>}
+          </Link>
         )}
-        <Link to="/post" className="button">
-          {t('Post an ad')}
-        </Link>
+        {/* On phones these move to the tab bar at the bottom */}
+        <span className="desktop-nav">
+          {user ? (
+            <>
+              {user.role === 'admin' && <Link to="/admin">{t('Admin')}</Link>}
+              <Link to="/chats" className="with-count">
+                💬 {t('Chats')}
+                {unreadChats > 0 && <span className="count">{unreadChats}</span>}
+              </Link>
+              <Link to="/my-ads">{t('My ads')}</Link>
+              <Link to="/profile">{user.name.split(' ')[0]}</Link>
+              <button
+                className="link"
+                onClick={async () => {
+                  await logout();
+                  navigate('/');
+                }}
+              >
+                {t('Log out')}
+              </button>
+            </>
+          ) : (
+            <Link to="/login">{t('Log in')}</Link>
+          )}
+          <Link to="/post" className="button sell">
+            + {t('Sell')}
+          </Link>
+        </span>
       </nav>
     </header>
   );
+}
+
+// Phone tab bar: the five things people do most.
+function TabBar() {
+  const { user } = useAuth();
+  const { unreadChats } = useData();
+  const { t } = useI18n();
+  return (
+    <nav className="tabbar" aria-label={t('Main')}>
+      <NavLink to="/" end>
+        <span>🏠</span>
+        {t('Home')}
+      </NavLink>
+      <NavLink to="/chats" className="with-count">
+        <span>💬</span>
+        {t('Chats')}
+        {unreadChats > 0 && <span className="count">{unreadChats}</span>}
+      </NavLink>
+      <NavLink to="/post" className="tab-sell">
+        <span>＋</span>
+        {t('Sell')}
+      </NavLink>
+      <NavLink to="/my-ads">
+        <span>📋</span>
+        {t('My ads')}
+      </NavLink>
+      <NavLink to={user ? '/profile' : '/login'}>
+        <span>👤</span>
+        {user ? t('Account') : t('Log in')}
+      </NavLink>
+    </nav>
+  );
+}
+
+// Pop-up for a new chat message while the person is on another page.
+function Toast() {
+  const { toast, setToast } = useData();
+  const { t } = useI18n();
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(timer);
+  }, [toast, setToast]);
+  if (!toast) return null;
+  return (
+    <div className="toast" role="status">
+      <Link to={toast.link} onClick={() => setToast(null)}>
+        <strong>💬 {toast.title}</strong>
+        <span>{toast.text}</span>
+      </Link>
+      <button className="link" onClick={() => setToast(null)} aria-label={t('Close')}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
 }
 
 function Footer() {
@@ -93,6 +162,7 @@ function RequireAdmin({ children }) {
 export default function App() {
   return (
     <>
+      <ScrollToTop />
       <Header />
       <main className="container">
         <Routes>
@@ -113,6 +183,8 @@ export default function App() {
         </Routes>
       </main>
       <Footer />
+      <TabBar />
+      <Toast />
     </>
   );
 }

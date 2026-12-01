@@ -8,6 +8,7 @@ import { Block, isBlockedBetween } from '../models/Block.js';
 import { requireAuth } from '../middleware/auth.js';
 import { findKeyword } from '../utils/trust.js';
 import { QUICK_REPLIES, SCAM_PHRASES } from '../constants.js';
+import { emitToUser, isOnline } from '../realtime.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -50,7 +51,8 @@ function presentConversation(conv, user, blockedIds) {
           status: listing.status === 'active' && isExpired(listing) ? 'expired' : listing.status,
         }
       : null,
-    other: { _id: other._id, name: other.name, avatar: other.avatar },
+    other: { _id: other._id, name: other.name, avatar: other.avatar, online: isOnline(other._id) },
+    otherReadAt: (buyer ? conv.sellerReadAt : conv.buyerReadAt) ?? null,
     lastMessage: conv.lastMessage?.at ? conv.lastMessage : null,
     unread: buyer ? conv.unreadBuyer : conv.unreadSeller,
     blocked: blockedIds.has(String(other._id)),
@@ -125,9 +127,15 @@ router.get('/:id/messages', loadConversation, async (req, res) => {
     ? await Message.find(filter).sort({ createdAt: 1 }).limit(200)
     : (await Message.find(filter).sort({ createdAt: -1 }).limit(100)).reverse();
 
-  // Reading the chat clears my unread counter.
-  const field = isBuyer(req.conv, req.user) ? 'unreadBuyer' : 'unreadSeller';
-  if (req.conv[field] > 0) await Conversation.updateOne({ _id: req.conv._id }, { [field]: 0 });
+  // Reading the chat clears my unread counter and tells the other person their messages were seen.
+  const buyer = isBuyer(req.conv, req.user);
+  const field = buyer ? 'unreadBuyer' : 'unreadSeller';
+  const readField = buyer ? 'buyerReadAt' : 'sellerReadAt';
+  if (req.conv[field] > 0 || !req.conv[readField]) {
+    const at = new Date();
+    await Conversation.updateOne({ _id: req.conv._id }, { [field]: 0, [readField]: at });
+    emitToUser(otherId(req.conv, req.user), 'read', { conversationId: String(req.conv._id), at });
+  }
 
   res.json({ items });
 });
@@ -139,7 +147,12 @@ const messageSchema = z.discriminatedUnion('type', [
     offerAmount: z.coerce.number().min(0),
     text: z.string().trim().max(300).optional(),
   }),
+  z.object({ type: z.literal('image'), imageUrl: z.string().url().max(500) }),
 ]);
+
+// Photos in chat must be uploaded to our own Cloudinary account (signed upload), never any other site.
+const isOurImage = (url) =>
+  !!process.env.CLOUDINARY_CLOUD_NAME && url.startsWith(`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`);
 
 router.post('/:id/messages', loadConversation, async (req, res) => {
   const body = messageSchema.parse(req.body);
@@ -151,7 +164,10 @@ router.post('/:id/messages', loadConversation, async (req, res) => {
     return res.status(400).json({ error: 'This ad is no longer available' });
   }
 
-  const text = body.type === 'offer' ? (body.text || '') : body.text;
+  if (body.type === 'image' && !isOurImage(body.imageUrl)) {
+    return res.status(400).json({ error: 'Upload the photo from this site' });
+  }
+  const text = body.type === 'image' ? '' : body.type === 'offer' ? (body.text || '') : body.text;
   const flagged = !!findKeyword(text, SCAM_PHRASES);
   const message = await Message.create({
     conversation: req.conv._id,
@@ -159,15 +175,22 @@ router.post('/:id/messages', loadConversation, async (req, res) => {
     type: body.type,
     text,
     offerAmount: body.type === 'offer' ? body.offerAmount : undefined,
+    imageUrl: body.type === 'image' ? body.imageUrl : undefined,
     flagged,
   });
 
-  const preview = body.type === 'offer' ? `Offer: Rs. ${body.offerAmount}` : text.slice(0, 80);
+  const preview =
+    body.type === 'offer' ? `Offer: Rs. ${body.offerAmount}` : body.type === 'image' ? '📷 Photo' : text.slice(0, 80);
   const otherUnread = isBuyer(req.conv, req.user) ? 'unreadSeller' : 'unreadBuyer';
   await Conversation.updateOne(
     { _id: req.conv._id },
     { $set: { lastMessage: { text: preview, sender: req.user._id, at: message.createdAt } }, $inc: { [otherUnread]: 1 } }
   );
+  // Push it to both people (the sender may have the chat open in another tab).
+  // Plain JSON: ObjectIds would otherwise travel as binary and arrive as objects, not id strings.
+  const payload = { conversationId: String(req.conv._id), senderName: req.user.name, message: JSON.parse(JSON.stringify(message)) };
+  emitToUser(other, 'message', payload);
+  emitToUser(req.user._id, 'message', payload);
   res.status(201).json(message);
 });
 

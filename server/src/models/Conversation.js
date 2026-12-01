@@ -16,6 +16,9 @@ const conversationSchema = new mongoose.Schema(
     // How many messages each side has not read yet.
     unreadBuyer: { type: Number, default: 0 },
     unreadSeller: { type: Number, default: 0 },
+    // When each side last opened the chat; used for the "Seen" mark.
+    buyerReadAt: Date,
+    sellerReadAt: Date,
   },
   { timestamps: true }
 );

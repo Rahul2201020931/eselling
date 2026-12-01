@@ -10,11 +10,12 @@ import { SavedSearch } from '../models/SavedSearch.js';
 import { notify } from '../models/Notification.js';
 import { isBlockedBetween } from '../models/Block.js';
 import { requireAuth } from '../middleware/auth.js';
-import { buildFilter, listingMatchesSearch, searchSchema } from '../utils/search.js';
+import { listingMatchesSearch, runSearch, searchSchema, searchWords, wordRegex } from '../utils/search.js';
 import { findKeyword, sellerStats } from '../utils/trust.js';
 import {
   AD_LIFETIME_DAYS,
   CATEGORIES,
+  CATEGORY_TREE,
   CONDITIONS,
   DISTRICTS,
   MODERATION_KEYWORDS,
@@ -48,12 +49,6 @@ const listingSchema = z.object({
   showPhone: z.boolean().default(true),
   pin: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).nullish(),
 });
-
-const SORTS = {
-  newest: { refreshedAt: -1, createdAt: -1 },
-  price_asc: { price: 1 },
-  price_desc: { price: -1 },
-};
 
 // Check the pieces of a listing that depend on each other and return fields ready to save.
 function prepareFields(data) {
@@ -124,6 +119,7 @@ function present(listing, extra = {}) {
   return {
     ...obj,
     coordinates: undefined,
+    geo: undefined,
     pin: coords?.length === 2 ? { lng: coords[0], lat: coords[1] } : null,
     expired: isExpired(obj),
     ...extra,
@@ -147,31 +143,54 @@ export async function notifyMatchingSearches(listing) {
   }
 }
 
-// Search and filter live listings.
+// Everyone who saved this ad hears about a lower price.
+async function notifyPriceDrop(listing, oldPrice) {
+  const favs = await Favorite.find({ listing: listing._id, user: { $ne: listing.seller } }).select('user').limit(500).lean();
+  const fmt = (n) => `Rs. ${Number(n).toLocaleString('en-IN')}`;
+  for (const f of favs) {
+    await notify(f.user, {
+      type: 'price-drop',
+      title: `Price dropped: ${fmt(oldPrice)} → ${fmt(listing.price)}`,
+      body: listing.title,
+      link: `/listings/${listing._id}`,
+    });
+  }
+}
+
+// Search and filter live listings. With lat/lng the nearest ads come first.
 router.get('/', async (req, res) => {
   const f = searchSchema.parse(req.query);
   if (f.seller && !mongoose.isValidObjectId(f.seller)) return res.json({ items: [], total: 0, page: 1, pages: 0 });
-  const filter = buildFilter(f, req.query);
+  const result = await runSearch(f, req.query);
+  res.json({ ...result, items: result.items.map((i) => present(i)) });
+});
 
-  // Relevance sorting needs the text score, which cannot be mixed with field exclusions,
-  // so in that case the long fields are dropped in JavaScript instead.
-  const byRelevance = f.sort === 'relevance' && !!f.q;
-  let query = Listing.find(filter);
-  if (byRelevance) {
-    query = query.select({ score: { $meta: 'textScore' } }).sort({ score: { $meta: 'textScore' } });
-  } else {
-    query = query.select('-description -attributes -moderationNote').sort(SORTS[f.sort === 'relevance' ? 'newest' : f.sort]);
+// Suggestions while typing in the search box: matching categories and ad titles.
+router.get('/suggest', async (req, res) => {
+  const q = String(req.query.q ?? '').trim().slice(0, 60);
+  if (q.length < 2) return res.json({ categories: [], titles: [] });
+  const words = searchWords(q);
+  const first = wordRegex(words[0]);
+  const categories = [];
+  for (const [category, def] of Object.entries(CATEGORY_TREE)) {
+    if (first.test(category)) categories.push({ category });
+    for (const sub of def.subcategories) if (sub !== 'other' && first.test(sub)) categories.push({ category, subcategory: sub });
   }
-
-  const [items, total] = await Promise.all([
-    query
-      .skip((f.page - 1) * f.limit)
-      .limit(f.limit)
-      .populate('seller', 'name avatar'),
-    Listing.countDocuments(filter),
-  ]);
-  const slim = byRelevance ? { description: undefined, attributes: undefined, moderationNote: undefined } : {};
-  res.json({ items: items.map((i) => present(i, slim)), total, page: f.page, pages: Math.ceil(total / f.limit) });
+  const docs = await Listing.find({ ...liveFilter(), $and: words.map((alts) => ({ title: wordRegex(alts) })) })
+    .sort({ refreshedAt: -1 })
+    .limit(30)
+    .select('title')
+    .lean();
+  const seen = new Set();
+  const titles = [];
+  for (const d of docs) {
+    const key = d.title.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    titles.push(d.title);
+    if (titles.length === 6) break;
+  }
+  res.json({ categories: categories.slice(0, 4), titles });
 });
 
 // The logged-in seller's own ads (every status except removed) with simple statistics.
@@ -272,10 +291,14 @@ router.put('/:id', requireAuth, loadListing, ownerOrAdmin, async (req, res) => {
   }
   const fields = prepareFields(data);
   const wasActive = req.listing.status === 'active';
+  const oldPrice = req.listing.price;
   Object.assign(req.listing, fields);
   if (!fields.coordinates) req.listing.coordinates = undefined;
   if (wasActive && needsReview(fields, req.user)) req.listing.status = 'pending';
   await req.listing.save();
+  if (fields.price < oldPrice && req.listing.status === 'active') {
+    notifyPriceDrop(req.listing, oldPrice).catch((e) => console.error(e.message));
+  }
   res.json(present(req.listing));
 });
 
@@ -292,7 +315,7 @@ router.patch('/:id/status', requireAuth, loadListing, ownerOrAdmin, async (req, 
   const l = req.listing;
   if (l.status === 'pending') return res.status(400).json({ error: 'This ad is waiting for review' });
   if (status === 'active' && l.status !== 'active') {
-    // Showing an ad again starts a fresh 30 days if its time ran out.
+    // Showing an ad again starts a fresh AD_LIFETIME_DAYS if its time ran out.
     if (!l.expiresAt || l.expiresAt <= new Date()) {
       l.expiresAt = new Date(Date.now() + AD_LIFETIME_DAYS * DAY);
       l.refreshedAt = new Date();
@@ -310,7 +333,7 @@ router.patch('/:id/sold', requireAuth, loadListing, ownerOrAdmin, async (req, re
   res.json(present(req.listing));
 });
 
-// Renew: another 30 days and back to the top of the results. Once every 7 days, unless it already expired.
+// Renew: another AD_LIFETIME_DAYS and back to the top of the results. Once every 7 days, unless it already expired.
 router.post('/:id/renew', requireAuth, loadListing, ownerOrAdmin, async (req, res) => {
   const l = req.listing;
   if (!['active', 'inactive'].includes(l.status)) return res.status(400).json({ error: 'Only active or hidden ads can be renewed' });

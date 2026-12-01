@@ -109,8 +109,8 @@ export function isValidSubcategory(category, sub) {
   return CATEGORY_TREE[category]?.subcategories.includes(sub);
 }
 
-// Ad lifetime and renewal rules (same idea as OLX and Jiji).
-export const AD_LIFETIME_DAYS = 30;
+// Ad lifetime and renewal rules. Every ad expires this many days after it is posted or renewed.
+export const AD_LIFETIME_DAYS = 9;
 export const RENEW_EVERY_DAYS = 7;
 
 // Words that send a new ad to an admin for review before it goes live.
@@ -131,4 +131,47 @@ export const QUICK_REPLIES = [
   'Can we meet in a public place?',
   'Can I see more photos?',
   'Is the price negotiable?',
+];
+
+// Approximate centre (district headquarters) of each district as [lat, lng].
+// Ads without a map pin use this point, so "near me" can sort every ad by distance.
+export const DISTRICT_CENTERS = {
+  Bhojpur: [27.17, 87.05], Dhankuta: [26.98, 87.33], Ilam: [26.91, 87.93], Jhapa: [26.6, 87.9],
+  Khotang: [27.21, 86.79], Morang: [26.45, 87.27], Okhaldhunga: [27.32, 86.5], Panchthar: [27.15, 87.76],
+  Sankhuwasabha: [27.37, 87.21], Solukhumbu: [27.5, 86.58], Sunsari: [26.66, 87.27], Taplejung: [27.35, 87.67],
+  Terhathum: [27.13, 87.53], Udayapur: [26.8, 86.7],
+  Bara: [27.03, 85.0], Dhanusha: [26.73, 85.93], Mahottari: [26.65, 85.8], Parsa: [27.01, 84.88],
+  Rautahat: [26.77, 85.28], Saptari: [26.54, 86.75], Sarlahi: [26.86, 85.56], Siraha: [26.65, 86.21],
+  Bhaktapur: [27.67, 85.43], Chitwan: [27.68, 84.43], Dhading: [27.87, 84.92], Dolakha: [27.67, 86.05],
+  Kathmandu: [27.7172, 85.324], Kavrepalanchok: [27.62, 85.55], Lalitpur: [27.67, 85.32], Makwanpur: [27.43, 85.03],
+  Nuwakot: [27.92, 85.15], Ramechhap: [27.39, 86.06], Rasuwa: [28.11, 85.3], Sindhuli: [27.25, 85.97],
+  Sindhupalchok: [27.78, 85.71],
+  Baglung: [28.27, 83.59], Gorkha: [28.0, 84.63], Kaski: [28.21, 83.99], Lamjung: [28.23, 84.38],
+  Manang: [28.55, 84.24], Mustang: [28.78, 83.73], Myagdi: [28.35, 83.57], Nawalpur: [27.64, 84.12],
+  Parbat: [28.22, 83.68], Syangja: [28.09, 83.87], Tanahun: [27.98, 84.27],
+  Arghakhanchi: [27.98, 83.13], Banke: [28.05, 81.62], Bardiya: [28.21, 81.35], Dang: [28.04, 82.49],
+  'Eastern Rukum': [28.62, 82.63], Gulmi: [28.08, 83.26], Kapilvastu: [27.55, 83.06], Palpa: [27.87, 83.55],
+  Parasi: [27.53, 83.67], Pyuthan: [28.1, 82.86], Rolpa: [28.3, 82.64], Rupandehi: [27.6, 83.45],
+  Dailekh: [28.84, 81.71], Dolpa: [28.95, 82.9], Humla: [29.97, 81.83], Jajarkot: [28.7, 82.2],
+  Jumla: [29.27, 82.18], Kalikot: [29.14, 81.6], Mugu: [29.55, 82.15], Salyan: [28.38, 82.17],
+  Surkhet: [28.6, 81.62], 'Western Rukum': [28.63, 82.48],
+  Achham: [29.15, 81.28], Baitadi: [29.53, 80.43], Bajhang: [29.55, 81.2], Bajura: [29.45, 81.47],
+  Dadeldhura: [29.3, 80.58], Darchula: [29.85, 80.55], Doti: [29.26, 80.94], Kailali: [28.7, 80.59],
+  Kanchanpur: [28.96, 80.18],
+};
+
+// Words people in Nepal type for the same thing. A search for one also finds the others.
+export const SEARCH_SYNONYMS = [
+  ['mobile', 'phone', 'smartphone'],
+  ['bike', 'motorcycle', 'motorbike'],
+  ['scooty', 'scooter'],
+  ['gadi', 'gaadi', 'car'],
+  ['ghar', 'house'],
+  ['kotha', 'room'],
+  ['jagga', 'land', 'plot'],
+  ['laptop', 'notebook'],
+  ['tv', 'television'],
+  ['fridge', 'refrigerator'],
+  ['flat', 'apartment'],
+  ['cycle', 'bicycle'],
 ];

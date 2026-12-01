@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CATEGORIES, CONDITIONS, PRICE_TYPES, PROVINCES } from '../constants.js';
+import { CATEGORIES, CONDITIONS, DISTRICT_CENTERS, PRICE_TYPES, PROVINCES } from '../constants.js';
 
 const listingSchema = new mongoose.Schema(
   {
@@ -27,6 +27,12 @@ const listingSchema = new mongoose.Schema(
       // default: undefined stops Mongoose from storing an empty array, which breaks the geo index
       coordinates: { type: [Number], default: undefined },
     },
+    // Always set: the map pin if there is one, otherwise the district centre.
+    // "Near me" sorts by this, so ads without a pin still show up by distance.
+    geo: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number], default: undefined },
+    },
     // Category-specific fields, checked against CATEGORY_TREE before saving.
     attributes: { type: mongoose.Schema.Types.Mixed, default: {} },
     // false = chat only: the phone number is never shown for this ad.
@@ -45,6 +51,20 @@ const listingSchema = new mongoose.Schema(
 listingSchema.index({ title: 'text', description: 'text' });
 listingSchema.index({ status: 1, category: 1, 'location.district': 1, price: 1, refreshedAt: -1 });
 listingSchema.index({ coordinates: '2dsphere' }, { sparse: true });
+listingSchema.index({ geo: '2dsphere' }, { sparse: true });
+
+// Pin first, then the district centre. Returns a GeoJSON point or undefined.
+export function geoFor({ coordinates, location }) {
+  if (coordinates?.coordinates?.length === 2) return { type: 'Point', coordinates: [...coordinates.coordinates] };
+  const c = DISTRICT_CENTERS[location?.district];
+  return c ? { type: 'Point', coordinates: [c[1], c[0]] } : undefined;
+}
+
+// Set geo whenever the pin or district may have changed.
+listingSchema.pre('save', function setGeo(next) {
+  this.geo = geoFor(this);
+  next();
+});
 
 export const Listing = mongoose.model('Listing', listingSchema);
 

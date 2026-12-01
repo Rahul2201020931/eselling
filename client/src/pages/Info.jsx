@@ -43,7 +43,7 @@ const PAGES = {
         <h2>How do I post an ad?</h2>
         <p>Log in, press "Post an ad", fill in the form, add photos and publish. Ads are free.</p>
         <h2>How long does an ad stay online?</h2>
-        <p>30 days. Then it expires and buyers no longer see it. Open My ads and press Renew to put it back on top for another 30 days. You can renew an active ad once every 7 days.</p>
+        <p>9 days. Then it expires and buyers no longer see it. Open My ads and press Renew to put it back on top for another 9 days. You can renew an active ad once every 7 days, and an expired ad at any time.</p>
         <h2>Why is my ad "Pending"?</h2>
         <p>Ads that contain certain risky words are checked by an admin first. You will get a notification when it is approved or rejected.</p>
         <h2>How do I hide my phone number?</h2>
