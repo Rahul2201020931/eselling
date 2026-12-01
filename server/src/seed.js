@@ -81,7 +81,7 @@ export async function seedIfEmpty() {
       priceType: i % 3 === 0 ? 'negotiable' : 'fixed',
       condition,
       // Placeholder pictures that ship with the site (client/public/demo), so they always load.
-      images: [{ url: `${process.env.PUBLIC_URL || 'http://localhost:5173'}/demo/${category}.svg` }],
+      images: [{ url: `${process.env.PUBLIC_URL || 'http://localhost:5173'}/demo/${subcategory === 'car' ? 'car' : category}.svg` }],
       location: { province: provinceOf(district), district, area },
       // About half the ads have a map pin a few km from the district centre; the rest use the centre.
       coordinates: i % 2 === 0 ? { type: 'Point', coordinates: [jitter(lng, 0.06), jitter(lat, 0.06)] } : undefined,

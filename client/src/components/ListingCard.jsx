@@ -24,8 +24,7 @@ export default function ListingCard({ item, showHeart = true }) {
         </strong>
         <span className="card-title">{item.title}</span>
         <small className="muted">
-          {item.location?.area ? `${item.location.area}, ` : ''}
-          {item.location?.district}
+          {item.location?.area || item.location?.district}
           {item.refreshedAt ? ` · ${timeAgo(item.refreshedAt)}` : ''}
         </small>
       </div>

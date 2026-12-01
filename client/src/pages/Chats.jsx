@@ -5,6 +5,25 @@ import { useAuth } from '../auth.jsx';
 import { useData } from '../data.jsx';
 import { useI18n } from '../i18n.jsx';
 import { formatPrice, initials, timeAgo } from '../format.js';
+import Icon from '../components/Icon.jsx';
+
+const clock = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const dayLabel = (d) => {
+  const date = new Date(d);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86400000);
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+const SAFETY_KEY = 'chatSafetySeen';
+const safetyDismissed = () => {
+  try {
+    return localStorage.getItem(SAFETY_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 
 function Avatar({ name, online }) {
   return (
@@ -19,6 +38,7 @@ function Inbox({ activeId }) {
   const { t } = useI18n();
   const { unreadChats, socket, live } = useData();
   const [items, setItems] = useState(null);
+  const [filter, setFilter] = useState('all');
 
   const load = useCallback(() => api.get('/chats').then((d) => setItems(d.items)).catch(() => setItems((x) => x ?? [])), []);
   // reload when the page opens, when another chat is picked, and when the unread count changes
@@ -56,9 +76,23 @@ function Inbox({ activeId }) {
       </div>
     );
 
+  const shown = items.filter((c) => filter === 'all' || (filter === 'buying' ? c.role === 'buyer' : c.role === 'seller'));
   return (
+    <>
+    <div className="inbox-tabs" role="tablist">
+      {[
+        ['all', t('All')],
+        ['buying', t('Buying')],
+        ['selling', t('Selling')],
+      ].map(([key, name]) => (
+        <button key={key} role="tab" aria-selected={filter === key} className={filter === key ? 'on' : ''} onClick={() => setFilter(key)}>
+          {name}
+        </button>
+      ))}
+    </div>
+    {shown.length === 0 && <p className="muted pad small-text">{filter === 'buying' ? t('You have not asked about any ads yet.') : t('No one has messaged you about your ads yet.')}</p>}
     <ul className="inbox">
-      {items.map((c) => (
+      {shown.map((c) => (
         <li key={c.id}>
           <Link to={`/chats/${c.id}`} className={`inbox-row ${c.id === activeId ? 'on' : ''}`}>
             {c.listing?.image ? (
@@ -82,6 +116,7 @@ function Inbox({ activeId }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
@@ -97,6 +132,8 @@ function Conversation({ id }) {
   const [error, setError] = useState('');
   const [typingUntil, setTypingUntil] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [showSafety, setShowSafety] = useState(() => !safetyDismissed());
   const [, setTick] = useState(0);
   const endRef = useRef(null);
   const fileRef = useRef(null);
@@ -285,50 +322,123 @@ function Conversation({ id }) {
             {isTyping ? t('typing...') : info.other.online ? t('Online') : t('Offline')}
           </small>
         </div>
-        <button className="link" onClick={toggleBlock}>
-          {info.blocked ? t('Unblock') : t('Block')}
-        </button>
+        <div className="menu-wrap">
+          <button className="icon-btn plain" onClick={() => setMenu(!menu)} aria-label={t('More')} aria-expanded={menu}>
+            <Icon name="more" size={22} strokeWidth={3} />
+          </button>
+          {menu && (
+            <div className="menu" role="menu">
+              <Link to={`/u/${info.other._id}`} role="menuitem">
+                {t('View profile')}
+              </Link>
+              {info.listing && (
+                <Link to={`/listings/${info.listing._id}`} role="menuitem">
+                  {t('View ad')}
+                </Link>
+              )}
+              <button
+                role="menuitem"
+                className="danger-text"
+                onClick={() => {
+                  setMenu(false);
+                  toggleBlock();
+                }}
+              >
+                {info.blocked ? t('Unblock') : t('Block')} {info.other.name}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {info.listing && (
         <Link to={`/listings/${info.listing._id}`} className="conv-ad">
           {info.listing.image ? <img src={info.listing.image} alt="" /> : <span className="noimg" />}
           <span>
-            <strong>{formatPrice(info.listing.price)}</strong>
-            <small>{info.listing.title}</small>
+            <strong className="conv-ad-title">{info.listing.title}</strong>
+            <small>{formatPrice(info.listing.price)}</small>
           </span>
           {info.listing.status !== 'active' && <span className="badge">{t(info.listing.status)}</span>}
+          <Icon name="right" size={18} className="chev" />
         </Link>
       )}
 
-      <p className="safety slim">
-        {t('Never pay in advance. Meet in a public place and check the item first.')} <Link to="/info/safety">{t('Safety tips')}</Link>
-      </p>
+      {showSafety && (
+        <p className="safety slim">
+          <span>
+            <Icon name="shield" size={15} /> {t('Never pay in advance. Meet in public.')} <Link to="/info/safety">{t('Safety tips')}</Link>
+          </span>
+          <button
+            className="link"
+            aria-label={t('Close')}
+            onClick={() => {
+              setShowSafety(false);
+              try {
+                localStorage.setItem(SAFETY_KEY, '1');
+              } catch {
+                // ignore
+              }
+            }}
+          >
+            ✕
+          </button>
+        </p>
+      )}
 
       <div className="messages">
         {messages.length === 0 && <p className="muted center">{t('Say hello to start the chat.')}</p>}
-        {messages.map((m) => {
+        {messages.map((m, i) => {
           const isMine = String(m.sender) === String(user.id);
+          const newDay = i === 0 || new Date(messages[i - 1].createdAt).toDateString() !== new Date(m.createdAt).toDateString();
+          // Show the time only on the last message of a run from the same person within 5 minutes.
+          const next = messages[i + 1];
+          const showTime = !next || String(next.sender) !== String(m.sender) || new Date(next.createdAt) - new Date(m.createdAt) > 5 * 60000 || m === lastMine;
           return (
-            <div key={m._id} className={`bubble-row ${isMine ? 'mine' : ''}`}>
-              <div className={`bubble ${m.type === 'offer' ? 'offer' : ''} ${m.type === 'image' ? 'photo' : ''}`}>
-                {m.type === 'offer' && (
-                  <strong>
-                    {t('Offer')}: {formatPrice(m.offerAmount)}
-                  </strong>
-                )}
-                {m.type === 'image' && (
-                  <a href={m.imageUrl} target="_blank" rel="noreferrer">
-                    <img src={m.imageUrl} alt={t('Photo')} loading="lazy" />
-                  </a>
-                )}
-                {m.text && <span>{m.text}</span>}
-                <small className="muted">
-                  {timeAgo(m.createdAt)}
-                  {m === lastMine && <span className="seen">{seen ? ` · ${t('Seen')}` : ` · ${t('Sent')}`}</span>}
-                </small>
-                {m.flagged && (
-                  <small className="warn">{t('Careful: this message mentions payment or a common scam phrase. Never pay before you see the item.')}</small>
+            <div key={m._id} className="msg-group">
+              {newDay && <div className="day-sep">{t(dayLabel(m.createdAt))}</div>}
+              <div className={`bubble-row ${isMine ? 'mine' : ''}`}>
+                {m.type === 'offer' ? (
+                  <div className="offer-card">
+                    <span className="offer-top">
+                      <small>{isMine ? t('You offered') : t('Offer received')}</small>
+                      <span className="offer-status">{messages.slice(i + 1).some((x) => String(x.sender) !== String(m.sender)) ? t('Replied') : t('Waiting for reply')}</span>
+                    </span>
+                    <strong>{formatPrice(m.offerAmount)}</strong>
+                    {info.listing && <small className="muted">{t('Asking price')}: {formatPrice(info.listing.price)}</small>}
+                    {m.text && <span>{m.text}</span>}
+                    {!isMine && info.role === 'seller' && !locked && (
+                      <span className="offer-actions">
+                        <button className="small" onClick={() => send({ type: 'text', text: `Deal! I accept ${formatPrice(m.offerAmount)}. When can we meet?` })}>
+                          ✓ {t('Accept')}
+                        </button>
+                        <button className="secondary small" onClick={() => setText(`I can do ${formatPrice(Math.round((m.offerAmount + info.listing.price) / 2))}. `)}>
+                          {t('Counter')}
+                        </button>
+                      </span>
+                    )}
+                    <small className="muted">
+                      {clock(m.createdAt)}
+                      {m === lastMine && <span className="seen">{seen ? ` · ✓✓ ${t('Seen')}` : ` · ✓ ${t('Sent')}`}</span>}
+                    </small>
+                  </div>
+                ) : (
+                  <div className={`bubble ${m.type === 'image' ? 'photo' : ''}`}>
+                    {m.type === 'image' && (
+                      <a href={m.imageUrl} target="_blank" rel="noreferrer">
+                        <img src={m.imageUrl} alt={t('Photo')} loading="lazy" />
+                      </a>
+                    )}
+                    {m.text && <span>{m.text}</span>}
+                    {showTime && (
+                      <small className="muted">
+                        {clock(m.createdAt)}
+                        {m === lastMine && <span className="seen">{seen ? ` · ✓✓ ${t('Seen')}` : ` · ✓ ${t('Sent')}`}</span>}
+                      </small>
+                    )}
+                    {m.flagged && (
+                      <small className="warn">{t('Careful: this message mentions payment or a common scam phrase. Never pay before you see the item.')}</small>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -358,9 +468,9 @@ function Conversation({ id }) {
         </p>
       ) : (
         <>
-          {messages.length === 0 && (
+          {!offering && messages.length < 2 && (
             <div className="quick">
-              {meta?.quickReplies.map((q) => (
+              {(messages.length === 0 ? meta?.quickReplies : meta?.quickReplies.slice(0, 3))?.map((q) => (
                 <button key={q} type="button" className="chip" onClick={() => send({ type: 'text', text: q })}>
                   {t(q)}
                 </button>
@@ -379,16 +489,16 @@ function Conversation({ id }) {
             <form className="composer" onSubmit={submit}>
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => sendPhoto(e.target.files?.[0])} />
               <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} disabled={uploading} title={t('Send a photo')} aria-label={t('Send a photo')}>
-                {uploading ? '…' : '📷'}
+                {uploading ? '…' : <Icon name="camera" />}
               </button>
               {info.role === 'buyer' && (
                 <button type="button" className="icon-btn" onClick={() => setOffering(true)} title={t('Make an offer')} aria-label={t('Make an offer')}>
-                  Rs
+                  <Icon name="tag" />
                 </button>
               )}
               <input value={text} onChange={(e) => onType(e.target.value)} placeholder={t('Type a message...')} maxLength={1000} />
-              <button type="submit" disabled={!text.trim()}>
-                {t('Send')}
+              <button type="submit" className="send-btn" disabled={!text.trim()} aria-label={t('Send')}>
+                <Icon name="send" />
               </button>
             </form>
           )}
@@ -407,6 +517,7 @@ export default function Chats() {
       <aside className="chat-list">
         <h1 className="pad">{t('Messages')}</h1>
         <Inbox activeId={id} />
+        <p className="muted small-text pad inbox-hint">{t('Chats about ads you asked about and about your own ads appear here.')}</p>
       </aside>
       <section className="chat-main">
         {id ? (

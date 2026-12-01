@@ -11,6 +11,11 @@ import ShareButtons from '../components/ShareButtons.jsx';
 import Stars from '../components/Stars.jsx';
 import { LazyMapView } from '../components/LazyMap.jsx';
 import { formatDistance, loadLocation } from '../location.js';
+import Icon from '../components/Icon.jsx';
+
+const UNITS = { kilometres: 'km', areaSqFt: 'sq ft', ageMonths: 'months', ageYears: 'years' };
+const specValue = (f, v) =>
+  f.type === 'number' && f.key !== 'year' ? `${Number(v).toLocaleString('en-IN')}${UNITS[f.key] ? ` ${UNITS[f.key]}` : ''}` : String(v);
 
 // Nepali mobile numbers for WhatsApp / Viber links: 98XXXXXXXX -> 97798XXXXXXXX.
 const intlNumber = (phone) => {
@@ -121,7 +126,17 @@ export default function ListingDetail() {
           <div className="noimg big">No photo</div>
         ) : (
           <>
-            <img className="main-photo" src={listing.images[photo]?.url} alt={listing.title} />
+            <div className="photo-frame">
+              <img className="main-photo" src={listing.images[photo]?.url} alt={listing.title} />
+              <button type="button" className="photo-back" onClick={() => navigate(-1)} aria-label={t('Back')}>
+                <Icon name="back" />
+              </button>
+              {listing.images.length > 1 && (
+                <span className="photo-count">
+                  {photo + 1} / {listing.images.length}
+                </span>
+              )}
+            </div>
             {listing.images.length > 1 && (
               <div className="thumbs">
                 {listing.images.map((img, i) => (
@@ -132,12 +147,6 @@ export default function ListingDetail() {
               </div>
             )}
           </>
-        )}
-        {listing.pin && (
-          <div className="field">
-            <span className="field-title">{t('Approximate location')}</span>
-            <LazyMapView pin={listing.pin} />
-          </div>
         )}
       </div>
 
@@ -151,67 +160,33 @@ export default function ListingDetail() {
           <HeartButton id={listing._id} className="big" />
         </div>
         <p className="price">
-          {formatPrice(listing.price)} <small>({t(listing.priceType)})</small>
+          {formatPrice(listing.price)}
+          {listing.priceType === 'negotiable' && <span className="pill-green">{t('Negotiable')}</span>}
         </p>
-        <p className="muted">
-          {label(listing.category)} › {label(listing.subcategory)} · {t(listing.condition)} · {listing.location.district}
-          {listing.location.area ? `, ${listing.location.area}` : ''} · {timeAgo(listing.refreshedAt || listing.createdAt)}
+        <p className="crumbs muted small-text">
+          {label(listing.category)} › {label(listing.subcategory)}
+        </p>
+        <p className="facts">
+          <span>
+            <Icon name="pin" size={16} /> {listing.location.area ? `${listing.location.area}, ` : ''}{listing.location.district}</span>
           {distanceTo(listing, meta?.districtCenters) !== null && (
-            <span className="distance-inline"> · 📍 {formatDistance(distanceTo(listing, meta?.districtCenters))} {t('from you')}</span>
+            <span className="distance-inline">{formatDistance(distanceTo(listing, meta?.districtCenters))} {t('from you')}</span>
           )}
+          <span>
+            <Icon name="clock" size={16} /> {timeAgo(listing.refreshedAt || listing.createdAt)}</span>
+          <span className="cond">{t(listing.condition)}</span>
         </p>
-        <p className="muted small-text">
-          {listing.views} {t('Views').toLowerCase()} · {listing.favoritesCount} {t('Saves').toLowerCase()}
-          {state === 'active' && listing.expiresAt && (
-            <>
-              {' · '}
-              {t('Expires on')} {new Date(listing.expiresAt).toLocaleDateString()}
-              {left !== null && ` (${left === 0 ? t('today') : `${left} ${left === 1 ? t('day left') : t('days left')}`})`}
-            </>
-          )}
-        </p>
-
-        {fields.some((f) => listing.attributes?.[f.key] !== undefined) && (
-          <dl>
-            {fields
-              .filter((f) => listing.attributes?.[f.key] !== undefined)
-              .map((f) => (
-                <div key={f.key}>
-                  <dt>{f.label}</dt>
-                  <dd>{f.type === 'select' ? label(String(listing.attributes[f.key])) : String(listing.attributes[f.key])}</dd>
-                </div>
-              ))}
-          </dl>
-        )}
-
-        <h3>{t('Description')}</h3>
-        <p className="description">{listing.description || '-'}</p>
-
-        {listing.seller && (
-          <Link to={`/u/${listing.seller._id}`} className="seller-card">
-            <span className="avatar">{initials(listing.seller.name)}</span>
-            <span>
-              <strong>{listing.seller.name}</strong>
-              <br />
-              <small className="muted">
-                {t('Member since')} {new Date(listing.seller.createdAt).toLocaleDateString()}
-              </small>
-              <br />
-              {listing.sellerStats?.trusted && <span className="badge trusted">✓ {t('Trusted seller')}</span>}{' '}
-              {listing.sellerStats?.reviewCount > 0 && (
-                <small>
-                  <Stars value={listing.sellerStats.avgRating} /> {listing.sellerStats.avgRating} ({listing.sellerStats.reviewCount})
-                </small>
-              )}
-            </span>
-          </Link>
+        {(isOwner || isAdmin) && (
+          <p className="muted small-text">
+            👁 {listing.views} {t('Views').toLowerCase()} · ♡ {listing.favoritesCount} {t('Saves').toLowerCase()}
+          </p>
         )}
 
         {!isOwner && state === 'active' && (
-          <div className="actions">
+          <div className="actions" id="contact">
             {user ? (
               <button className="big-action" onClick={startChat}>
-                💬 {t('Chat with seller')}
+                <Icon name="chat" /> {t('Chat with seller')}
               </button>
             ) : (
               <Link className="button big-action" to="/login">
@@ -238,13 +213,60 @@ export default function ListingDetail() {
                 </div>
               ) : user ? (
                 <button className="secondary" onClick={showPhone}>
-                  📞 {t('Show phone number')}
+                  <Icon name="phone" size={18} /> {t('Show phone number')}
                 </button>
               ) : null
-            ) : (
-              <span className="muted small-text">{t('This seller only accepts chat messages')}</span>
-            )}
+            ) : null}
           </div>
+        )}
+
+        {listing.seller && (
+          <Link to={`/u/${listing.seller._id}`} className="seller-card">
+            <span className="avatar">{initials(listing.seller.name)}</span>
+            <span>
+              <strong>{listing.seller.name}</strong>
+              <br />
+              <small className="muted">
+                {t('Member since')} {new Date(listing.seller.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
+                {listing.sellerStats?.soldAds > 0 && ` · ${listing.sellerStats.soldAds} ${t('sold')}`}
+              </small>
+              <br />
+              {listing.sellerStats?.trusted && <span className="badge trusted">✓ {t('Trusted seller')}</span>}{' '}
+              {listing.sellerStats?.reviewCount > 0 && (
+                <small>
+                  <Stars value={listing.sellerStats.avgRating} /> {listing.sellerStats.avgRating} ({listing.sellerStats.reviewCount})
+                </small>
+              )}
+            </span>
+            <span className="seller-more">{t('View profile')} ›</span>
+            {!listing.showPhone && (
+              <small className="seller-note">
+                <Icon name="chat" size={14} /> {t('Prefers chat. Phone number is hidden.')}
+              </small>
+            )}
+          </Link>
+        )}
+
+        {fields.some((f) => listing.attributes?.[f.key] !== undefined) && (
+          <dl className="specs">
+            {fields
+              .filter((f) => listing.attributes?.[f.key] !== undefined)
+              .map((f) => (
+                <div key={f.key}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.type === 'select' ? label(String(listing.attributes[f.key])) : specValue(f, listing.attributes[f.key])}</dd>
+                </div>
+              ))}
+          </dl>
+        )}
+
+        <h2 className="sub-h">{t('Description')}</h2>
+        <p className="description">{listing.description || '-'}</p>
+        {state === 'active' && listing.expiresAt && (
+          <p className="muted small-text">
+            {t('Expires on')} {new Date(listing.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+            {left !== null && ` (${left === 0 ? t('today') : `${left} ${left === 1 ? t('day left') : t('days left')}`})`}
+          </p>
         )}
 
         {isOwner && (
@@ -322,8 +344,8 @@ export default function ListingDetail() {
                 </button>
               </form>
             ) : (
-              <button className="link" onClick={() => setReporting(true)}>
-                {t('Report')}
+              <button className="link muted-link" onClick={() => setReporting(true)}>
+                <Icon name="flag" size={15} /> {t('Report this ad')}
               </button>
             )}
           </div>
@@ -335,6 +357,44 @@ export default function ListingDetail() {
           <Link to="/info/safety">{t('Safety tips')}</Link>
         </p>
       </div>
+
+      {listing.pin && (
+        <div className="detail-map">
+          <h2 className="sub-h">
+            {t('Approximate location')} <small className="muted">· {listing.location.district}</small>
+          </h2>
+          <LazyMapView pin={listing.pin} />
+        </div>
+      )}
+
+      {/* Phone: the main actions stay at the bottom of the screen while scrolling. */}
+      {!isOwner && state === 'active' && (
+        <div className="buy-bar">
+          <span className="buy-price">
+            <strong>{formatPrice(listing.price)}</strong>
+            {listing.priceType === 'negotiable' && <small>{t('Negotiable')}</small>}
+          </span>
+          {listing.showPhone && user && !contact && (
+            <button className="secondary" onClick={showPhone} aria-label={t('Show phone number')}>
+              📞
+            </button>
+          )}
+          {contact && (
+            <a className="button secondary" href={`tel:${contact.phone}`} aria-label={t('Call')}>
+              📞
+            </a>
+          )}
+          {user ? (
+            <button onClick={startChat}>
+              <Icon name="chat" /> {t('Chat')}
+            </button>
+          ) : (
+            <Link className="button" to="/login">
+              {t('Log in to chat')}
+            </Link>
+          )}
+        </div>
+      )}
 
       {similar.length > 0 && (
         <section className="section full">

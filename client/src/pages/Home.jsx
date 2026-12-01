@@ -9,6 +9,7 @@ import { detectPosition, loadLocation, nearestDistrict, saveLocation } from '../
 import DistrictSelect from '../components/DistrictSelect.jsx';
 import ListingCard from '../components/ListingCard.jsx';
 import SearchBox from '../components/SearchBox.jsx';
+import Icon from '../components/Icon.jsx';
 
 export const CATEGORY_ICONS = {
   property: '🏠',
@@ -193,6 +194,15 @@ export default function Home() {
             <strong>{t('All of Nepal')}</strong>
           )}
         </span>
+        {hasPoint && (
+          <select className="radius-select" value={get('radiusKm')} onChange={(e) => setFilter('radiusKm', e.target.value)} aria-label={t('Distance')}>
+            {RADII.map((r) => (
+              <option key={r || 'any'} value={r}>
+                {r ? `${t('Within')} ${r} km` : t('Any distance')}
+              </option>
+            ))}
+          </select>
+        )}
         <button className="link loc-change" onClick={() => setPickingPlace(!pickingPlace)}>
           {t('Change')}
         </button>
@@ -223,15 +233,19 @@ export default function Home() {
       )}
 
       <div className="resultbar">
-        <div>
-          <h1 className="result-title">{heading}</h1>
-          <span className="muted small-text">{data && !autoLocate ? `${data.total} ${t('ads')}` : ''}</span>
-        </div>
+        <h1 className="result-title">
+          {heading} {data && !autoLocate && <span className="result-count">{data.total}</span>}
+        </h1>
         <div className="resultbar-actions">
-          <button className={`secondary small ${panelCount ? 'has-count' : ''}`} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
-            ⚙️ {t('Filters')}
+          <button className={`secondary small ${panelCount || showFilters ? 'active-btn' : ''}`} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
+            <Icon name="filter" size={16} /> {t('Filters')}
             {panelCount > 0 && <span className="count">{panelCount}</span>}
           </button>
+          {hasFilters && (
+            <button className="secondary small icon-only bell-btn" onClick={saveSearch} title={t('Save this search')} aria-label={t('Save this search')}>
+              <Icon name="bell" size={17} />
+            </button>
+          )}
           <select value={get('sort') || (hasPoint ? 'nearest' : 'newest')} onChange={(e) => setFilter('sort', e.target.value)} aria-label={t('Sort')}>
             {hasPoint && <option value="nearest">{t('Nearest first')}</option>}
             <option value="newest">{t('Newest')}</option>
@@ -242,8 +256,29 @@ export default function Home() {
         </div>
       </div>
 
+      {showFilters && <div className="sheet-backdrop" onClick={() => setShowFilters(false)} />}
       {showFilters && (
-        <div className="filters">
+        <div className="filters" role="dialog" aria-label={t('Filters')}>
+          <span className="grabber" aria-hidden="true" />
+          <div className="sheet-head">
+            <strong>{t('Filters')}</strong>
+            {panelCount > 0 && (
+              <button
+                className="link reset-link"
+                onClick={() => {
+                  const keep = {};
+                  for (const k of PANEL_KEYS) keep[k] = '';
+                  for (const k of params.keys()) if (k.startsWith('attr.')) keep[k] = '';
+                  update(keep);
+                }}
+              >
+                {t('Reset')}
+              </button>
+            )}
+            <button className="close-btn" onClick={() => setShowFilters(false)} aria-label={t('Close')}>
+              <Icon name="close" />
+            </button>
+          </div>
           {category && (
             <select value={get('subcategory')} onChange={(e) => setFilter('subcategory', e.target.value)}>
               <option value="">{t('All subcategories')}</option>
@@ -254,15 +289,35 @@ export default function Home() {
               ))}
             </select>
           )}
-          <select value={get('province')} onChange={(e) => update({ province: e.target.value, district: '' })}>
-            <option value="">{t('All provinces')}</option>
-            {meta?.provinces.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-          <DistrictSelect value={get('district')} onChange={(d) => setFilter('district', d)} />
-          <input type="number" min="0" inputMode="numeric" placeholder={t('Min price')} value={get('minPrice')} onChange={(e) => setFilter('minPrice', e.target.value)} />
-          <input type="number" min="0" inputMode="numeric" placeholder={t('Max price')} value={get('maxPrice')} onChange={(e) => setFilter('maxPrice', e.target.value)} />
+          <label className="flabel">
+            {t('Province')}
+            <select value={get('province')} onChange={(e) => update({ province: e.target.value, district: '' })}>
+              <option value="">{t('All provinces')}</option>
+              {meta?.provinces.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flabel">
+            {t('District')}
+            <DistrictSelect value={get('district')} onChange={(d) => setFilter('district', d)} />
+          </label>
+          <label className="flabel">
+            {t('Min price')}
+            <span className="prefix-input">
+              <span>Rs.</span>
+              <input type="number" min="0" inputMode="numeric" placeholder={t('Any')} value={get('minPrice')} onChange={(e) => setFilter('minPrice', e.target.value)} />
+            </span>
+          </label>
+          <label className="flabel">
+            {t('Max price')}
+            <span className="prefix-input">
+              <span>Rs.</span>
+              <input type="number" min="0" inputMode="numeric" placeholder={t('Any')} value={get('maxPrice')} onChange={(e) => setFilter('maxPrice', e.target.value)} />
+            </span>
+          </label>
+          <label className="flabel">
+            {t('Condition')}
           <select value={get('condition')} onChange={(e) => setFilter('condition', e.target.value)}>
             <option value="">{t('Any condition')}</option>
             {meta?.conditions.map((c) => (
@@ -271,12 +326,16 @@ export default function Home() {
               </option>
             ))}
           </select>
+          </label>
+          <label className="flabel">
+            {t('Posted')}
           <select value={get('postedWithin')} onChange={(e) => setFilter('postedWithin', e.target.value)}>
-            <option value="">{t('Posted: any time')}</option>
+            <option value="">{t('Any time')}</option>
             <option value="1">{t('Last 24 hours')}</option>
             <option value="7">{t('Last 7 days')}</option>
             <option value="30">{t('Last 30 days')}</option>
           </select>
+          </label>
 
           {categoryFields.map((f) =>
             f.type === 'number' ? (
@@ -302,17 +361,34 @@ export default function Home() {
             <input type="checkbox" checked={get('withPhotos') === 'true'} onChange={(e) => setFilter('withPhotos', e.target.checked ? 'true' : '')} />
             {t('With photos only')}
           </label>
+          <div className="sheet-foot">
+            {panelCount > 0 && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  const keep = {};
+                  for (const k of PANEL_KEYS) keep[k] = '';
+                  for (const k of params.keys()) if (k.startsWith('attr.')) keep[k] = '';
+                  update(keep);
+                }}
+              >
+                {t('Reset')}
+              </button>
+            )}
+            <button onClick={() => setShowFilters(false)}>
+              {t('Show')} {data ? data.total : ''} {t('ads')}
+            </button>
+          </div>
         </div>
       )}
 
-      {hasFilters && (
+      {hasFilters && (panelCount > 0 || category) && (
         <div className="filter-actions">
-          <button className="link" onClick={saveSearch}>
-            🔔 {t('Save this search')}
-          </button>
-          <button className="link" onClick={() => setParams(hasPoint ? { lat: get('lat'), lng: get('lng') } : {})}>
-            {t('Clear filters')}
-          </button>
+          {(panelCount > 0 || category) && (
+            <button className="link" onClick={() => setParams(hasPoint ? { lat: get('lat'), lng: get('lng') } : {})}>
+              {t('Clear filters')}
+            </button>
+          )}
         </div>
       )}
 
@@ -348,6 +424,27 @@ export default function Home() {
           {data?.items.map((item) => (
             <ListingCard key={item._id} item={item} />
           ))}
+        </div>
+      )}
+
+      {data && !autoLocate && data.total > 0 && data.total <= 8 && (get('q') || category || panelCount > 0) && (
+        <div className="end-note">
+          <span>
+            {t('That is all for now')}: {data.total} {t('ads')}.
+          </span>
+          {get('radiusKm') && (
+            <button className="secondary small" onClick={() => setFilter('radiusKm', '')}>
+              {t('Show any distance')}
+            </button>
+          )}
+          {category && (
+            <button className="secondary small" onClick={() => pickCategory('')}>
+              {t('Search all categories')}
+            </button>
+          )}
+          <button className="secondary small" onClick={saveSearch}>
+            <Icon name="bell" size={16} /> {t('Get alerts for new ads')}
+          </button>
         </div>
       )}
 

@@ -7,6 +7,6 @@ export default defineConfig({
   server: {
     port: 5173,
     // ws: true lets the live chat socket through as well
-    proxy: { '/api': { target: 'http://localhost:5000', ws: true } },
+    proxy: { '/api': { target: `http://localhost:${process.env.API_PORT || 5000}`, ws: true } },
   },
 });

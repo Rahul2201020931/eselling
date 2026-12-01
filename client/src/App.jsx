@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { initials } from './format.js';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { useData } from './data.jsx';
@@ -15,12 +16,58 @@ import Chats from './pages/Chats.jsx';
 import Notifications from './pages/Notifications.jsx';
 import SellerProfile from './pages/SellerProfile.jsx';
 import Info from './pages/Info.jsx';
+import Icon from './components/Icon.jsx';
+
+// Name, avatar and the account links in one small menu, so Log out is not a top-level link.
+function AccountMenu() {
+  const { user, logout } = useAuth();
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  return (
+    <span className="menu-wrap" ref={ref}>
+      <button className="account-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t('Account')}>
+        <span className="avatar small">{initials(user.name)}</span>
+        {user.name.split(' ')[0]} ▾
+      </button>
+      {open && (
+        <div className="menu" role="menu" onClick={() => setOpen(false)}>
+          <Link to="/profile" role="menuitem">
+            {t('Profile')}
+          </Link>
+          <Link to="/my-ads" role="menuitem">
+            {t('My ads')}
+          </Link>
+          <Link to="/notifications" role="menuitem">
+            {t('Notifications')}
+          </Link>
+          <button
+            role="menuitem"
+            onClick={async () => {
+              await logout();
+              navigate('/');
+            }}
+          >
+            {t('Log out')}
+          </button>
+        </div>
+      )}
+    </span>
+  );
+}
 
 function Header() {
   const { user, logout } = useAuth();
   const { unreadChats, unreadNotifs } = useData();
   const { t, lang, setLang } = useI18n();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   return (
     <header className="header">
       <Link to="/" className="logo">
@@ -32,7 +79,8 @@ function Header() {
         </button>
         {user && (
           <Link to="/notifications" className="with-count bell" aria-label={t('Notifications')}>
-            🔔{unreadNotifs > 0 && <span className="count">{unreadNotifs}</span>}
+            <Icon name="bell" size={21} />
+            {unreadNotifs > 0 && <span className="count">{unreadNotifs}</span>}
           </Link>
         )}
         {/* On phones these move to the tab bar at the bottom */}
@@ -41,27 +89,24 @@ function Header() {
             <>
               {user.role === 'admin' && <Link to="/admin">{t('Admin')}</Link>}
               <Link to="/chats" className="with-count">
-                💬 {t('Chats')}
+                {t('Chats')}
                 {unreadChats > 0 && <span className="count">{unreadChats}</span>}
               </Link>
               <Link to="/my-ads">{t('My ads')}</Link>
-              <Link to="/profile">{user.name.split(' ')[0]}</Link>
-              <button
-                className="link"
-                onClick={async () => {
-                  await logout();
-                  navigate('/');
-                }}
-              >
-                {t('Log out')}
-              </button>
+              <AccountMenu />
             </>
           ) : (
-            <Link to="/login">{t('Log in')}</Link>
+            pathname !== '/login' && (
+              <Link to="/login" className="button secondary small outline">
+                {t('Log in')}
+              </Link>
+            )
           )}
+          {pathname !== '/login' && (
           <Link to="/post" className="button sell">
             + {t('Sell')}
           </Link>
+          )}
         </span>
       </nav>
     </header>
@@ -76,24 +121,24 @@ function TabBar() {
   return (
     <nav className="tabbar" aria-label={t('Main')}>
       <NavLink to="/" end>
-        <span>🏠</span>
+        <Icon name="home" />
         {t('Home')}
       </NavLink>
       <NavLink to="/chats" className="with-count">
-        <span>💬</span>
+        <Icon name="chat" />
         {t('Chats')}
         {unreadChats > 0 && <span className="count">{unreadChats}</span>}
       </NavLink>
       <NavLink to="/post" className="tab-sell">
-        <span>＋</span>
+        <span className="sell-dot"><Icon name="plus" strokeWidth={2.6} /></span>
         {t('Sell')}
       </NavLink>
       <NavLink to="/my-ads">
-        <span>📋</span>
+        <Icon name="list" />
         {t('My ads')}
       </NavLink>
       <NavLink to={user ? '/profile' : '/login'}>
-        <span>👤</span>
+        <Icon name="user" />
         {user ? t('Account') : t('Log in')}
       </NavLink>
     </nav>
@@ -160,11 +205,12 @@ function RequireAdmin({ children }) {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <>
       <ScrollToTop />
       <Header />
-      <main className="container">
+      <main className={`container ${pathname.startsWith('/chats') ? 'chat-page' : ''}`}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/listings/:id" element={<ListingDetail />} />
@@ -182,8 +228,9 @@ export default function App() {
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>
-      <Footer />
-      <TabBar />
+      {!pathname.startsWith('/chats') && <Footer />}
+      {/* Forms that have their own bottom button, and login, do not need the tab bar */}
+      {!['/login', '/post'].includes(pathname) && !pathname.endsWith('/edit') && <TabBar />}
       <Toast />
     </>
   );

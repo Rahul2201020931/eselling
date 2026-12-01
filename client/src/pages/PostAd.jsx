@@ -10,6 +10,7 @@ export default function PostAd() {
   return (
     <>
       <h1>{t('Post an ad')}</h1>
+      <p className="muted page-sub">{t('It is free and takes about 2 minutes.')}</p>
       <ListingForm
         submitLabel={t('Publish ad')}
         onSubmit={async (payload) => {
