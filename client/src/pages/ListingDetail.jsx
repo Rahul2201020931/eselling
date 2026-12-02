@@ -120,6 +120,7 @@ export default function ListingDetail() {
   };
 
   return (
+    <>
     <article className="detail">
       <div className="photos">
         {listing.images.length === 0 ? (
@@ -395,17 +396,19 @@ export default function ListingDetail() {
           )}
         </div>
       )}
-
-      {similar.length > 0 && (
-        <section className="section full">
-          <h2>{t('Similar ads')}</h2>
-          <div className="grid">
-            {similar.map((s) => (
-              <ListingCard key={s._id} item={s} />
-            ))}
-          </div>
-        </section>
-      )}
     </article>
+
+    {/* Kept outside .detail so the sticky info column can't slide over it. */}
+    {similar.length > 0 && (
+      <section className="section similar-ads">
+        <h2>{t('Similar ads')}</h2>
+        <div className="grid">
+          {similar.map((s) => (
+            <ListingCard key={s._id} item={s} />
+          ))}
+        </div>
+      </section>
+    )}
+    </>
   );
 }

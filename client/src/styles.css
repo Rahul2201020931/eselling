@@ -344,7 +344,7 @@ button.sell, .button.sell { background: var(--crimson); }
 .detail > .photos { grid-area: photos; }
 .detail > .info { grid-area: info; position: sticky; top: 76px; }
 .detail > .detail-map { grid-area: map; }
-.detail > .section.full { grid-column: 1 / -1; }
+.similar-ads { margin-top: 2.5rem; clear: both; }
 .crumbs { margin: 0 0 0.2rem; }
 .price { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .pill-green { font-size: 0.78rem; font-weight: 700; color: #166534; background: #dcfce7; padding: 0.15rem 0.55rem; border-radius: 999px; }
@@ -507,7 +507,7 @@ label.switch input:focus-visible + .switch-ui { outline: 2px solid #93c5fd; }
 @media (max-width: 760px) {
   .detail { gap: 0; }
   .detail > .detail-map { margin-top: 1rem; }
-  .detail > .section.full { margin-top: 1rem; }
+  .similar-ads { margin-top: 1.5rem; }
 }
 .radius-select { display: none; }
 .result-count { font-size: 0.8rem; font-weight: 700; color: var(--muted); background: #e9ebef; border-radius: 999px; padding: 0.1rem 0.55rem; vertical-align: middle; }
