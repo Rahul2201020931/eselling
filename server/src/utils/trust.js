@@ -1,4 +1,4 @@
-import { Listing } from '../models/Listing.js';
+import { Listing, liveFilter } from '../models/Listing.js';
 import { Review } from '../models/Review.js';
 
 const DAY = 86400000;
@@ -8,7 +8,7 @@ const DAY = 86400000;
 // and (if anyone reviewed them) an average rating of 4 or more.
 export async function sellerStats(user) {
   const [activeAds, soldAds, ratingAgg] = await Promise.all([
-    Listing.countDocuments({ seller: user._id, status: 'active' }),
+    Listing.countDocuments({ ...liveFilter(), seller: user._id }),
     Listing.countDocuments({ seller: user._id, status: 'sold' }),
     Review.aggregate([
       { $match: { seller: user._id } },

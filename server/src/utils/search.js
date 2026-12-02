@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import mongoose from 'mongoose';
 import { CATEGORIES, CATEGORY_TREE, CONDITIONS, PROVINCES, SEARCH_SYNONYMS } from '../constants.js';
 import { Listing, liveFilter } from '../models/Listing.js';
 
@@ -64,7 +65,8 @@ export function buildFilter(f, raw = {}) {
   if (f.province) filter['location.province'] = f.province;
   if (f.district) filter['location.district'] = new RegExp(`^${escapeRegex(f.district)}$`, 'i');
   if (f.condition) filter.condition = f.condition;
-  if (f.seller) filter.seller = f.seller;
+  // aggregate() does not cast strings to ObjectId like find() does, so convert it here.
+  if (f.seller) filter.seller = mongoose.isValidObjectId(f.seller) ? new mongoose.Types.ObjectId(f.seller) : f.seller;
   if (f.withPhotos === 'true') filter['images.0'] = { $exists: true };
   if (f.postedWithin) filter.refreshedAt = { $gte: new Date(Date.now() - f.postedWithin * 86400000) };
 
