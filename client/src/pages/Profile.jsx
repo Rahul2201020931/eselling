@@ -20,7 +20,7 @@ function Row({ to, icon, label, value, onClick, danger }) {
       {!danger && <Icon name="right" size={16} className="row-chev" />}
     </>
   );
-  const cls = `list-row ${danger ? 'danger' : ''}`;
+  const cls = `list-row ${danger ? 'row-danger' : ''}`;
   return to ? (
     <Link to={to} className={cls}>
       {body}
