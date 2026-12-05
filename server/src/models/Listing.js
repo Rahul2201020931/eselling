@@ -35,8 +35,9 @@ const listingSchema = new mongoose.Schema(
     },
     // Category-specific fields, checked against CATEGORY_TREE before saving.
     attributes: { type: mongoose.Schema.Types.Mixed, default: {} },
-    // false = chat only: the phone number is never shown for this ad.
-    showPhone: { type: Boolean, default: true },
+    // The seller's choice per ad. Hidden by default: buyers chat and can ask for the number there.
+    // When true, logged-in buyers can see the number on the ad.
+    phoneVisible: { type: Boolean, default: false },
     // pending = waiting for an admin; inactive = hidden by the seller.
     status: { type: String, enum: ['pending', 'active', 'inactive', 'sold', 'removed'], default: 'active' },
     moderationNote: { type: String, trim: true, maxlength: 300 },

@@ -14,16 +14,16 @@ import { LazyMapView } from '../components/LazyMap.jsx';
 import { formatDistance, loadLocation } from '../location.js';
 import Icon from '../components/Icon.jsx';
 
-const UNITS = { kilometres: 'km', areaSqFt: 'sq ft', ageMonths: 'months', ageYears: 'years' };
-const specValue = (f, v) =>
-  f.type === 'number' && f.key !== 'year' ? `${Number(v).toLocaleString('en-IN')}${UNITS[f.key] ? ` ${UNITS[f.key]}` : ''}` : String(v);
-
 // Nepali mobile numbers for WhatsApp / Viber links: 98XXXXXXXX -> 97798XXXXXXXX.
 const intlNumber = (phone) => {
   const digits = String(phone).replace(/\D/g, '');
   if (digits.startsWith('977')) return digits;
   return digits.length === 10 && digits.startsWith('9') ? `977${digits}` : digits;
 };
+
+const UNITS = { kilometres: 'km', areaSqFt: 'sq ft', ageMonths: 'months', ageYears: 'years' };
+const specValue = (f, v) =>
+  f.type === 'number' && f.key !== 'year' ? `${Number(v).toLocaleString('en-IN')}${UNITS[f.key] ? ` ${UNITS[f.key]}` : ''}` : String(v);
 
 // Straight-line km from the visitor's saved location to the ad (pin, or district centre).
 function distanceTo(listing, centers) {
@@ -44,15 +44,14 @@ export default function ListingDetail() {
   const navigate = useNavigate();
   const [listing, setListing] = useState(null);
   const [similar, setSimilar] = useState([]);
-  const [contact, setContact] = useState(null);
   const [photo, setPhoto] = useState(0);
   const [message, setMessage] = useState('');
+  const [contact, setContact] = useState(null);
   const [error, setError] = useState('');
   const [reporting, setReporting] = useState(false);
 
   useEffect(() => {
     setListing(null);
-    setContact(null);
     setPhoto(0);
     setError('');
     api
@@ -195,7 +194,7 @@ export default function ListingDetail() {
                 {t('Log in to chat')}
               </Link>
             )}
-            {listing.showPhone ? (
+            {listing.phoneVisible ? (
               contact ? (
                 <div className="contact">
                   <span>
@@ -217,8 +216,14 @@ export default function ListingDetail() {
                 <button className="secondary" onClick={showPhone}>
                   <Icon name="phone" size={18} /> {t('Show phone number')}
                 </button>
-              ) : null
-            ) : null}
+              ) : (
+                <p className="muted small-text">{t('Log in to see the phone number.')}</p>
+              )
+            ) : (
+              <p className="muted small-text phone-private">
+                <Icon name="shield" size={14} /> {t('The seller keeps their number private. Chat with them, and ask for it in the chat if you need it.')}
+              </p>
+            )}
           </div>
         )}
 
@@ -241,11 +246,6 @@ export default function ListingDetail() {
               )}
             </span>
             <span className="seller-more">{t('View profile')} ›</span>
-            {!listing.showPhone && (
-              <small className="seller-note">
-                <Icon name="chat" size={14} /> {t('Prefers chat. Phone number is hidden.')}
-              </small>
-            )}
           </Link>
         )}
 
@@ -376,7 +376,7 @@ export default function ListingDetail() {
             <strong>{formatPrice(listing.price)}</strong>
             {listing.priceType === 'negotiable' && <small>{t('Negotiable')}</small>}
           </span>
-          {listing.showPhone && user && !contact && (
+          {listing.phoneVisible && user && !contact && (
             <button className="secondary" onClick={showPhone} aria-label={t('Show phone number')}>
               📞
             </button>

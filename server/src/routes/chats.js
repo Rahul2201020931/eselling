@@ -56,6 +56,7 @@ function presentConversation(conv, user, blockedIds) {
     lastMessage: conv.lastMessage?.at ? conv.lastMessage : null,
     unread: buyer ? conv.unreadBuyer : conv.unreadSeller,
     blocked: blockedIds.has(String(other._id)),
+    phoneStatus: conv.phoneRequest?.status ?? null,
     updatedAt: conv.updatedAt,
   };
 }
@@ -154,33 +155,20 @@ const messageSchema = z.discriminatedUnion('type', [
 const isOurImage = (url) =>
   !!process.env.CLOUDINARY_CLOUD_NAME && url.startsWith(`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`);
 
-router.post('/:id/messages', loadConversation, async (req, res) => {
-  const body = messageSchema.parse(req.body);
-  const other = otherId(req.conv, req.user);
-  if (await isBlockedBetween(req.user._id, other)) {
+// Messages can only be sent while neither person blocked the other and the ad still exists.
+async function canSend(req, res, next) {
+  if (await isBlockedBetween(req.user._id, otherId(req.conv, req.user))) {
     return res.status(403).json({ error: 'You cannot send messages in this chat' });
   }
   if (!req.conv.listing || !['active', 'sold'].includes(req.conv.listing.status)) {
     return res.status(400).json({ error: 'This ad is no longer available' });
   }
+  next();
+}
 
-  if (body.type === 'image' && !isOurImage(body.imageUrl)) {
-    return res.status(400).json({ error: 'Upload the photo from this site' });
-  }
-  const text = body.type === 'image' ? '' : body.type === 'offer' ? (body.text || '') : body.text;
-  const flagged = !!findKeyword(text, SCAM_PHRASES);
-  const message = await Message.create({
-    conversation: req.conv._id,
-    sender: req.user._id,
-    type: body.type,
-    text,
-    offerAmount: body.type === 'offer' ? body.offerAmount : undefined,
-    imageUrl: body.type === 'image' ? body.imageUrl : undefined,
-    flagged,
-  });
-
-  const preview =
-    body.type === 'offer' ? `Offer: Rs. ${body.offerAmount}` : body.type === 'image' ? '📷 Photo' : text.slice(0, 80);
+// Save a message, update the chat preview and unread counter, and push it to both people live.
+async function deliver(req, fields, preview) {
+  const message = await Message.create({ conversation: req.conv._id, sender: req.user._id, ...fields });
   const otherUnread = isBuyer(req.conv, req.user) ? 'unreadSeller' : 'unreadBuyer';
   await Conversation.updateOne(
     { _id: req.conv._id },
@@ -189,8 +177,73 @@ router.post('/:id/messages', loadConversation, async (req, res) => {
   // Push it to both people (the sender may have the chat open in another tab).
   // Plain JSON: ObjectIds would otherwise travel as binary and arrive as objects, not id strings.
   const payload = { conversationId: String(req.conv._id), senderName: req.user.name, message: JSON.parse(JSON.stringify(message)) };
-  emitToUser(other, 'message', payload);
+  emitToUser(otherId(req.conv, req.user), 'message', payload);
   emitToUser(req.user._id, 'message', payload);
+  return message;
+}
+
+router.post('/:id/messages', loadConversation, canSend, async (req, res) => {
+  const body = messageSchema.parse(req.body);
+
+  if (body.type === 'image' && !isOurImage(body.imageUrl)) {
+    return res.status(400).json({ error: 'Upload the photo from this site' });
+  }
+  const text = body.type === 'image' ? '' : body.type === 'offer' ? (body.text || '') : body.text;
+  const flagged = !!findKeyword(text, SCAM_PHRASES);
+  const preview =
+    body.type === 'offer' ? `Offer: Rs. ${body.offerAmount}` : body.type === 'image' ? '📷 Photo' : text.slice(0, 80);
+  const message = await deliver(
+    req,
+    {
+      type: body.type,
+      text,
+      offerAmount: body.type === 'offer' ? body.offerAmount : undefined,
+      imageUrl: body.type === 'image' ? body.imageUrl : undefined,
+      flagged,
+    },
+    preview
+  );
+  res.status(201).json(message);
+});
+
+// --- Phone numbers -------------------------------------------------------------
+// Numbers are never shown on ads. A buyer can ask in the chat, and the seller chooses
+// to share theirs (only with this buyer, inside this chat) or to keep chatting here.
+
+const setPhoneStatus = (conv, status) =>
+  Conversation.updateOne({ _id: conv._id }, { phoneRequest: { status, at: new Date() } });
+
+router.post('/:id/phone/request', loadConversation, canSend, async (req, res) => {
+  if (!isBuyer(req.conv, req.user)) return res.status(403).json({ error: 'Only the buyer can ask for the number' });
+  const status = req.conv.phoneRequest?.status;
+  if (status === 'pending') return res.status(409).json({ error: 'You already asked. Wait for the seller to answer.' });
+  if (status === 'shared') return res.status(409).json({ error: 'The seller already shared their number in this chat' });
+  // After a "no", wait a day before asking again so sellers are not pestered.
+  if (status === 'declined' && Date.now() - new Date(req.conv.phoneRequest.at).getTime() < 24 * 3600 * 1000) {
+    return res.status(429).json({ error: 'The seller prefers chat. You can ask again tomorrow.' });
+  }
+  await setPhoneStatus(req.conv, 'pending');
+  const message = await deliver(req, { type: 'phone-request', text: '' }, '📞 Asked for your phone number');
+  res.status(201).json(message);
+});
+
+// The seller shares their number. Works with or without a request from the buyer.
+router.post('/:id/phone/share', loadConversation, canSend, async (req, res) => {
+  if (isBuyer(req.conv, req.user)) return res.status(403).json({ error: 'Only the seller can share their number here' });
+  if (!req.user.phone) {
+    return res.status(400).json({ error: 'Add your phone number in your profile first', needsPhone: true });
+  }
+  if (req.conv.phoneRequest?.status === 'shared') return res.status(409).json({ error: 'You already shared your number in this chat' });
+  await setPhoneStatus(req.conv, 'shared');
+  const message = await deliver(req, { type: 'phone-shared', text: '', phone: req.user.phone }, '📞 Shared phone number');
+  res.status(201).json(message);
+});
+
+router.post('/:id/phone/decline', loadConversation, canSend, async (req, res) => {
+  if (isBuyer(req.conv, req.user)) return res.status(403).json({ error: 'Only the seller can answer' });
+  if (req.conv.phoneRequest?.status !== 'pending') return res.status(409).json({ error: 'There is no request to answer' });
+  await setPhoneStatus(req.conv, 'declined');
+  const message = await deliver(req, { type: 'phone-declined', text: '' }, 'Prefers to keep chatting here');
   res.status(201).json(message);
 });
 

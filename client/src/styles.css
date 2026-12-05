@@ -781,46 +781,65 @@ button.sell:disabled { background: #d1d5db; color: #4b5563; }
 .avatar.huge { width: 112px; height: 112px; font-size: 2.2rem; }
 .profile-bio { margin: 0.35rem 0; white-space: pre-line; max-width: 60ch; }
 
-/* Account page */
-.account { max-width: 720px; margin: 1rem auto 2rem; }
-.account-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.1rem 1.2rem; margin-bottom: 1rem; max-width: none; }
-.account-card h2 { margin: 0 0 0.75rem; }
-.account-head { display: flex; gap: 1.25rem; align-items: center; }
-.account-head h1 { margin: 0 0 0.2rem; overflow-wrap: anywhere; }
-.account-head-main { min-width: 0; flex: 1; }
-.account-head-main > p { margin: 0 0 0.25rem; }
-.account-photo { position: relative; flex-shrink: 0; }
-.account-photo-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(17, 24, 39, 0.55); color: #fff; font-size: 0.78rem; font-weight: 600; }
-.account-photo-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap; }
-.notice.error { background: #fef2f2; border-color: #fecaca; margin-top: 0.5rem; }
-.account-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin-bottom: 1rem; }
-.account-stats .stat { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.8rem 0.4rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); text-align: center; }
-.account-stats .stat strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-.account-stats .stat span { font-size: 0.8rem; color: var(--muted); }
-.account-stats .stat:hover { border-color: #bfdbfe; }
-.progress-head { display: flex; justify-content: space-between; align-items: baseline; }
-.progress { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 0.6rem; }
-.progress span { display: block; height: 100%; background: var(--green); border-radius: inherit; transition: width 0.3s ease; }
-.checklist { list-style: none; padding: 0; margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.9rem; color: var(--muted); }
-.checklist li.done { color: var(--green); }
-.account-info { display: grid; grid-template-columns: max-content 1fr; gap: 0.45rem 1rem; margin: 0 0 1rem; }
-.account-info dt { color: var(--muted); }
-.account-info dd { margin: 0; overflow-wrap: anywhere; }
-.account-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
-.blocked-person { display: inline-flex; align-items: center; gap: 0.5rem; }
-@media (max-width: 560px) {
-  .account-head { flex-direction: column; text-align: center; }
-  .account-head .badges, .account-photo-actions { justify-content: center; }
-  .account-stats { grid-template-columns: repeat(2, 1fr); }
-  .account-info { grid-template-columns: 1fr; gap: 0.1rem; }
-  .account-info dd { margin-bottom: 0.5rem; }
-}
-.logout-btn { width: 100%; color: #dc2626; border-color: #fecaca; }
-.logout-btn:hover { background: #fef2f2; }
 .tabbar .avatar.tab-avatar { width: 24px; height: 24px; font-size: 0.6rem; }
 .tabbar a.active .avatar.tab-avatar { box-shadow: 0 0 0 2px var(--blue); }
-.card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
-.card-head h2 { margin: 0; }
 .form-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-.account-info dd.profile-bio { margin: 0; }
 @media (max-width: 560px) { .form-actions > button { flex: 1; } }
+
+/* Phone number requests inside chat */
+.phone-card { display: flex; flex-direction: column; gap: 0.3rem; min-width: 210px; max-width: 85%; padding: 0.7rem 0.85rem; background: #fff; border: 2px solid #bfdbfe; border-radius: 14px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.bubble-row.mine .phone-card { background: var(--blue-soft); }
+.phone-card.phone-shared { border-color: #86efac; }
+.bubble-row.mine .phone-card.phone-shared { background: #f0fdf4; }
+.phone-card.phone-declined { border-color: var(--line); }
+.phone-card-title { display: flex; gap: 0.4rem; align-items: center; font-weight: 600; font-size: 0.92rem; }
+.phone-number { font-size: 1.3rem; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; user-select: all; }
+.head-phone { color: var(--blue); display: inline-flex; align-items: center; justify-content: center; }
+.phone-private { display: flex; gap: 0.35rem; align-items: flex-start; margin: 0.25rem 0 0; }
+
+/* Account page: one calm column, settings-style lists */
+.account { max-width: 560px; margin: 0.5rem auto 2rem; }
+.acc-head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.25rem 0 1rem; }
+.acc-head h1 { margin: 0.65rem 0 0.15rem; font-size: 1.35rem; overflow-wrap: anywhere; }
+.acc-head > p { margin: 0 0 0.4rem; font-size: 0.9rem; }
+.acc-head .badge { margin: 0 0 0.4rem; }
+.acc-public { font-size: 0.9rem; font-weight: 600; }
+.acc-photo { position: relative; }
+.acc-photo .avatar { box-shadow: 0 0 0 4px #fff, var(--shadow); }
+.acc-photo-btn { position: absolute; right: 0; bottom: 2px; width: 34px; height: 34px; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--blue); color: #fff; border: 3px solid var(--bg); }
+.acc-stats { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 0.9rem; }
+.acc-stats a { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.75rem 0.25rem; color: var(--text); }
+.acc-stats a + a { border-left: 1px solid var(--line); }
+.acc-stats strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.acc-stats span { font-size: 0.78rem; color: var(--muted); }
+.acc-complete { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; text-align: left; padding: 0.75rem 0.9rem; margin-bottom: 0.9rem; background: var(--blue-soft); color: var(--text); border: 1px solid #dbeafe; border-radius: var(--radius); min-height: 0; font-weight: 400; }
+.acc-complete-text { display: flex; flex-direction: column; gap: 0.1rem; }
+.acc-complete-text strong { font-size: 0.92rem; }
+.acc-complete-text small { color: var(--muted); }
+.acc-complete .progress { display: block; flex: none; width: 100%; height: 6px; background: #dbeafe; border-radius: 99px; overflow: hidden; }
+.acc-complete .progress span { display: block; height: 100%; background: var(--blue); border-radius: inherit; transition: width 0.3s ease; }
+.acc-section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 0.9rem; }
+.acc-section-head { display: flex; justify-content: space-between; align-items: center; padding: 0.8rem 1rem 0.2rem; }
+.acc-section-head h2 { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.acc-details { margin: 0; padding: 0 1rem 0.3rem; }
+.acc-details > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
+.acc-details > div:last-child { border-bottom: 0; }
+.acc-details dt { color: var(--muted); flex-shrink: 0; }
+.acc-details dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.acc-bio { white-space: pre-line; }
+.acc-form { padding: 0.4rem 1rem 1rem; max-width: none; }
+.acc-form label small { display: block; margin-top: 0.25rem; font-weight: 400; }
+.acc-remove-photo { align-self: flex-start; margin-bottom: 0.75rem; }
+.acc-list { overflow: hidden; }
+.list-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.85rem 1rem; background: none; color: var(--text); font: inherit; font-weight: 500; text-align: left; border: 0; border-radius: 0; min-height: 0; }
+.list-row + .list-row { border-top: 1px solid var(--line); }
+.list-row:hover { background: #f9fafb; }
+.list-row .row-icon { color: var(--muted); flex-shrink: 0; }
+.list-row .row-label { flex: 1; min-width: 0; }
+.list-row .row-value { color: var(--muted); font-size: 0.9rem; }
+.list-row .row-value .count { margin: 0; }
+.list-row .row-chev { color: #9ca3af; }
+.list-row.sub { padding-left: 2.6rem; background: #fafafa; }
+.list-row.danger, .list-row.danger .row-icon { color: #dc2626; }
+.notice.error { background: #fef2f2; border-color: #fecaca; margin-bottom: 0.9rem; }
+.account > .notice { margin-bottom: 0.9rem; }

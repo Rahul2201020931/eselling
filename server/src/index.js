@@ -104,7 +104,9 @@ export async function backfillListings() {
     [{ $set: { refreshedAt: '$createdAt', expiresAt: new Date(Date.now() + AD_LIFETIME_DAYS * day) } }]
   );
   await Listing.updateMany({ subcategory: { $exists: false } }, { subcategory: 'other' });
-  await Listing.updateMany({ showPhone: { $exists: false } }, { showPhone: true });
+  // The old "show phone" setting defaulted to on. Numbers are now hidden unless the seller turns
+  // phoneVisible on, so drop the old field (every existing ad starts hidden).
+  await Listing.updateMany({ showPhone: { $exists: true } }, { $unset: { showPhone: 1 } }, { strict: false, strictQuery: false });
   // If the ad lifetime was shortened, older ads may expire later than allowed: cap them at
   // posted/renewed date + AD_LIFETIME_DAYS.
   const lifetimeMs = AD_LIFETIME_DAYS * day;

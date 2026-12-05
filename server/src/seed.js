@@ -86,7 +86,7 @@ export async function seedIfEmpty() {
       // About half the ads have a map pin a few km from the district centre; the rest use the centre.
       coordinates: i % 2 === 0 ? { type: 'Point', coordinates: [jitter(lng, 0.06), jitter(lat, 0.06)] } : undefined,
       attributes,
-      showPhone: i % 4 !== 0,
+      phoneVisible: i % 4 === 0,
       status: 'active',
       refreshedAt,
       expiresAt: new Date(refreshedAt.getTime() + AD_LIFETIME_DAYS * 86400000),

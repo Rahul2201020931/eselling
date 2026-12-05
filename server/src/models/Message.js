@@ -4,7 +4,10 @@ const messageSchema = new mongoose.Schema(
   {
     conversation: { type: mongoose.Schema.Types.ObjectId, ref: 'Conversation', required: true, index: true },
     sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    type: { type: String, enum: ['text', 'offer', 'image'], default: 'text' },
+    // phone-request: buyer asks for the number; phone-shared / phone-declined: the seller's answer.
+    type: { type: String, enum: ['text', 'offer', 'image', 'phone-request', 'phone-shared', 'phone-declined'], default: 'text' },
+    // Only on phone-shared messages; visible to the two people in this chat and nobody else.
+    phone: { type: String },
     imageUrl: { type: String },
     text: { type: String, trim: true, maxlength: 1000, default: '' },
     offerAmount: { type: Number, min: 0 },

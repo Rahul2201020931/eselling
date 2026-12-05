@@ -81,7 +81,13 @@ export function DataProvider({ children }) {
         if (String(message.sender) === String(userId)) return;
         // A small pop-up, unless that chat is already open on screen.
         if (window.location.pathname !== `/chats/${conversationId}`) {
-          const text = message.type === 'image' ? '📷 Photo' : message.type === 'offer' ? `Offer: Rs. ${message.offerAmount}` : message.text;
+          const text = {
+            image: '📷 Photo',
+            offer: `Offer: Rs. ${message.offerAmount}`,
+            'phone-request': '📞 Asked for your phone number',
+            'phone-shared': '📞 Shared their phone number',
+            'phone-declined': 'Prefers to keep chatting here',
+          }[message.type] ?? message.text;
           setToast({ id: message._id, title: senderName || 'New message', text, link: `/chats/${conversationId}` });
         }
       });

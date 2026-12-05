@@ -6,9 +6,9 @@ import { Report } from '../models/Report.js';
 import { Favorite } from '../models/Favorite.js';
 import { Conversation } from '../models/Conversation.js';
 import { User } from '../models/User.js';
+import { isBlockedBetween } from '../models/Block.js';
 import { SavedSearch } from '../models/SavedSearch.js';
 import { notify } from '../models/Notification.js';
-import { isBlockedBetween } from '../models/Block.js';
 import { requireAuth } from '../middleware/auth.js';
 import { listingMatchesSearch, runSearch, searchSchema, searchWords, wordRegex } from '../utils/search.js';
 import { findKeyword, sellerStats } from '../utils/trust.js';
@@ -46,7 +46,7 @@ const listingSchema = z.object({
     area: z.string().trim().max(100).optional(),
   }),
   attributes: z.record(z.any()).default({}),
-  showPhone: z.boolean().default(true),
+  phoneVisible: z.boolean().default(false),
   pin: z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).nullish(),
 });
 
@@ -75,7 +75,7 @@ function prepareFields(data) {
     images: data.images,
     location: { province, district, area: data.location.area },
     attributes: cleanAttributes(data.category, data.attributes),
-    showPhone: data.showPhone,
+    phoneVisible: data.phoneVisible,
   };
   // Pins are rounded to 3 decimals (about 100 m), so a seller's exact door is never shown.
   fields.coordinates = data.pin
@@ -248,23 +248,24 @@ router.get('/:id/similar', loadListing, async (req, res) => {
   res.json({ items: items.map((i) => present(i)) });
 });
 
-// The seller's phone number: logged-in users only, and only when the seller allows it.
+// The seller's phone number: logged-in users only, and only on ads where the seller turned it on.
+// Otherwise buyers ask in the chat and the seller decides there.
 router.get('/:id/contact', requireAuth, loadListing, async (req, res) => {
   const listing = req.listing;
   if (await isBlockedBetween(req.user._id, listing.seller)) return res.status(403).json({ error: 'You cannot contact this seller' });
-  if (!listing.showPhone) {
-    return res.status(403).json({ error: 'This seller only accepts chat messages', chatOnly: true });
+  if (!listing.phoneVisible) {
+    return res.status(403).json({ error: 'The seller keeps their number private. Ask for it in the chat.', chatOnly: true });
   }
   const seller = await User.findById(listing.seller).select('name phone');
   if (!seller?.phone) return res.status(404).json({ error: 'The seller has not added a phone number', chatOnly: true });
   res.json({ name: seller.name, phone: seller.phone });
 });
 
+const NEEDS_PHONE = 'Add your phone number to your profile first, or keep "Show my phone number" off';
+
 router.post('/', requireAuth, async (req, res) => {
   const data = listingSchema.parse(req.body);
-  if (data.showPhone && !req.user.phone) {
-    return res.status(400).json({ error: 'Add your phone number to your profile, or turn off "Show my phone number" to use chat only' });
-  }
+  if (data.phoneVisible && !req.user.phone) return res.status(400).json({ error: NEEDS_PHONE });
   const recent = await Listing.countDocuments({ seller: req.user._id, createdAt: { $gte: new Date(Date.now() - DAY) } });
   if (recent >= MAX_NEW_ADS_PER_DAY) {
     return res.status(429).json({ error: `You can post up to ${MAX_NEW_ADS_PER_DAY} ads per day` });
@@ -286,8 +287,8 @@ router.post('/', requireAuth, async (req, res) => {
 
 router.put('/:id', requireAuth, loadListing, ownerOrAdmin, async (req, res) => {
   const data = listingSchema.parse(req.body);
-  if (data.showPhone && req.listing.seller.equals(req.user._id) && !req.user.phone) {
-    return res.status(400).json({ error: 'Add your phone number to your profile, or turn off "Show my phone number"' });
+  if (data.phoneVisible && req.listing.seller.equals(req.user._id) && !req.user.phone) {
+    return res.status(400).json({ error: NEEDS_PHONE });
   }
   const fields = prepareFields(data);
   const wasActive = req.listing.status === 'active';

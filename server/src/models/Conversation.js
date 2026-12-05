@@ -19,6 +19,11 @@ const conversationSchema = new mongoose.Schema(
     // When each side last opened the chat; used for the "Seen" mark.
     buyerReadAt: Date,
     sellerReadAt: Date,
+    // Phone numbers are private. The buyer can ask; the seller decides whether to share.
+    phoneRequest: {
+      status: { type: String, enum: ['pending', 'shared', 'declined'] },
+      at: Date,
+    },
   },
   { timestamps: true }
 );

@@ -17,6 +17,14 @@ const dayLabel = (d) => {
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
+// Nepali mobile numbers for WhatsApp / Viber links: 98XXXXXXXX -> 97798XXXXXXXX.
+const intlNumber = (phone) => {
+  const digits = String(phone).replace(/\D/g, '');
+  if (digits.startsWith('977')) return digits;
+  return digits.length === 10 && digits.startsWith('9') ? `977${digits}` : digits;
+};
+const PHONE_STATUS = { 'phone-request': 'pending', 'phone-shared': 'shared', 'phone-declined': 'declined' };
+
 const SAFETY_KEY = 'chatSafetySeen';
 const safetyDismissed = () => {
   try {
@@ -280,6 +288,20 @@ function Conversation({ id }) {
     }
   };
 
+  // Phone numbers: the buyer asks, the seller shares or declines. Nothing is shown on the ad itself.
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const phoneAction = async (action) => {
+    setError('');
+    setPhoneBusy(true);
+    try {
+      addMessages([await api.post(`/chats/${id}/phone/${action}`)]);
+    } catch (e) {
+      setError(e.data?.needsPhone ? t('Add your phone number in your profile first, then share it here.') : e.message);
+    } finally {
+      setPhoneBusy(false);
+    }
+  };
+
   const toggleBlock = async () => {
     if (!info.blocked && !window.confirm(`Block ${info.other.name}? You will not be able to message each other.`)) return;
     try {
@@ -299,6 +321,12 @@ function Conversation({ id }) {
   const mine = messages.filter((m) => String(m.sender) === String(user.id));
   const lastMine = mine[mine.length - 1];
   const seen = lastMine && info.otherReadAt && new Date(info.otherReadAt) >= new Date(lastMine.createdAt);
+  // Latest phone message wins; fall back to what the server said (older messages may not be loaded).
+  const lastPhoneMsg = [...messages].reverse().find((m) => PHONE_STATUS[m.type]);
+  const phoneStatus = lastPhoneMsg ? PHONE_STATUS[lastPhoneMsg.type] : info.phoneStatus;
+  const sharedPhone = [...messages].reverse().find((m) => m.type === 'phone-shared')?.phone;
+  const isSeller = info.role === 'seller';
+  const canAskPhone = !isSeller && !locked && phoneStatus !== 'pending' && phoneStatus !== 'shared';
 
   return (
     <div className="conversation">
@@ -315,6 +343,15 @@ function Conversation({ id }) {
             {isTyping ? t('typing...') : info.other.online ? t('Online') : t('Offline')}
           </small>
         </div>
+        {sharedPhone && !isSeller ? (
+          <a className="icon-btn plain head-phone" href={`tel:${sharedPhone}`} aria-label={t('Call')} title={t('Call')}>
+            <Icon name="phone" size={20} />
+          </a>
+        ) : canAskPhone ? (
+          <button className="icon-btn plain head-phone" onClick={() => phoneAction('request')} disabled={phoneBusy} aria-label={t('Ask for phone number')} title={t('Ask for phone number')}>
+            <Icon name="phone" size={20} />
+          </button>
+        ) : null}
         <div className="menu-wrap">
           <button className="icon-btn plain" onClick={() => setMenu(!menu)} aria-label={t('More')} aria-expanded={menu}>
             <Icon name="more" size={22} strokeWidth={3} />
@@ -328,6 +365,28 @@ function Conversation({ id }) {
                 <Link to={`/listings/${info.listing._id}`} role="menuitem">
                   {t('View ad')}
                 </Link>
+              )}
+              {canAskPhone && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    phoneAction('request');
+                  }}
+                >
+                  {t('Ask for phone number')}
+                </button>
+              )}
+              {isSeller && !locked && phoneStatus !== 'shared' && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    phoneAction('share');
+                  }}
+                >
+                  {t('Share my phone number')}
+                </button>
               )}
               <button
                 role="menuitem"
@@ -390,7 +449,61 @@ function Conversation({ id }) {
             <div key={m._id} className="msg-group">
               {newDay && <div className="day-sep">{t(dayLabel(m.createdAt))}</div>}
               <div className={`bubble-row ${isMine ? 'mine' : ''}`}>
-                {m.type === 'offer' ? (
+                {PHONE_STATUS[m.type] ? (
+                  <div className={`phone-card ${m.type}`}>
+                    {m.type === 'phone-request' && (
+                      <>
+                        <span className="phone-card-title">
+                          <Icon name="phone" size={16} /> {isMine ? t('You asked for the phone number') : t('{name} asked for your phone number').replace('{name}', info.other.name)}
+                        </span>
+                        {isMine && m === lastPhoneMsg && <small className="muted">{t('Waiting for the seller to answer. Keep chatting here meanwhile.')}</small>}
+                        {!isMine && isSeller && m === lastPhoneMsg && phoneStatus === 'pending' && !locked && (
+                          <>
+                            <small className="muted">{t('Only this buyer will see it, inside this chat.')}</small>
+                            <span className="offer-actions">
+                              <button className="small" onClick={() => phoneAction('share')} disabled={phoneBusy}>
+                                ✓ {t('Share my number')}
+                              </button>
+                              <button className="secondary small" onClick={() => phoneAction('decline')} disabled={phoneBusy}>
+                                {t('Keep chatting here')}
+                              </button>
+                            </span>
+                          </>
+                        )}
+                      </>
+                    )}
+                    {m.type === 'phone-shared' && (
+                      <>
+                        <span className="phone-card-title">
+                          <Icon name="phone" size={16} /> {isMine ? t('You shared your phone number') : t('{name} shared their phone number').replace('{name}', info.other.name)}
+                        </span>
+                        <strong className="phone-number">{m.phone}</strong>
+                        {!isMine && (
+                          <span className="contact-links">
+                            <a className="button secondary small" href={`tel:${m.phone}`}>
+                              📞 {t('Call')}
+                            </a>
+                            <a className="button small whatsapp" href={`https://wa.me/${intlNumber(m.phone)}`} target="_blank" rel="noreferrer">
+                              WhatsApp
+                            </a>
+                            <a className="button small viber" href={`viber://chat?number=%2B${intlNumber(m.phone)}`}>
+                              Viber
+                            </a>
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {m.type === 'phone-declined' && (
+                      <span className="phone-card-title">
+                        💬 {isMine ? t('You chose to keep chatting here') : t('The seller prefers to keep chatting here')}
+                      </span>
+                    )}
+                    <small className="muted">
+                      {clock(m.createdAt)}
+                      {m === lastMine && <span className="seen">{seen ? ` · ✓✓ ${t('Seen')}` : ` · ✓ ${t('Sent')}`}</span>}
+                    </small>
+                  </div>
+                ) : m.type === 'offer' ? (
                   <div className="offer-card">
                     <span className="offer-top">
                       <small>{isMine ? t('You offered') : t('Offer received')}</small>

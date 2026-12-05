@@ -21,7 +21,7 @@ const PAGES = {
         <ul>
           <li>Do not send items before you have the money in your own account. Check your account yourself; screenshots can be faked.</li>
           <li>Do not share OTP codes, passwords or QR codes. A buyer never needs them to pay you.</li>
-          <li>You can turn off "Show my phone number" on an ad and use chat only.</li>
+          <li>Your phone number is hidden by default. Show it on an ad, or share it in a chat, only when you are comfortable.</li>
           <li>Be careful with buyers who offer extra money, or who insist on couriers and payment links.</li>
         </ul>
         <h2>On this site</h2>
@@ -47,7 +47,7 @@ const PAGES = {
         <h2>Why is my ad "Pending"?</h2>
         <p>Ads that contain certain risky words are checked by an admin first. You will get a notification when it is approved or rejected.</p>
         <h2>How do I hide my phone number?</h2>
-        <p>Untick "Show my phone number on this ad" when you post or edit it. Buyers will have to use chat.</p>
+        <p>It is hidden by default. If you want buyers to call you, turn on "Show my phone number on this ad" when you post or edit the ad. Otherwise buyers can ask for your number in the chat, and you choose "Share my number" or "Keep chatting here".</p>
         <h2>How do saved searches work?</h2>
         <p>Search, then press "Save this search". When a new ad matches, you get a notification (the bell in the top bar).</p>
         <h2>How do I review a seller?</h2>
@@ -87,7 +87,7 @@ const PAGES = {
         <h2>How we use it</h2>
         <p>To run the site: show your ads, let users chat, send notifications, prevent fraud and answer reports.</p>
         <h2>What others can see</h2>
-        <p>Your name, profile picture and ads are public. Your phone number is shown only to logged-in users and only on ads where you chose to show it. Your email is never shown.</p>
+        <p>Your name, profile picture and ads are public. Your phone number is hidden by default. It is shown to logged-in users only on ads where you turn it on, or to a buyer you choose to share it with in chat. Your email is never shown.</p>
         <h2>Location</h2>
         <p>If you pin an ad on the map, the pin is rounded to about 100 metres. "Near me" search uses your device location only when you press the button, and we do not store it.</p>
         <h2>Sharing</h2>

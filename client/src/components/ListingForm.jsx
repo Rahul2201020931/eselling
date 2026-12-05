@@ -18,8 +18,8 @@ export const EMPTY_FORM = {
   district: '',
   area: '',
   attributes: {},
-  showPhone: true,
   pin: null,
+  phoneVisible: false, // hidden unless the seller turns it on
 };
 
 // Turn a listing from the API into the flat shape the form fields use.
@@ -35,8 +35,8 @@ export function formFromListing(l) {
     district: l.location?.district || '',
     area: l.location?.area || '',
     attributes: l.attributes || {},
-    showPhone: l.showPhone !== false,
     pin: l.pin || null,
+    phoneVisible: !!l.phoneVisible,
   };
 }
 
@@ -112,8 +112,8 @@ export default function ListingForm({ initial = EMPTY_FORM, initialImages = [], 
         images,
         location: { district: form.district, area: form.area || undefined },
         attributes: form.attributes,
-        showPhone: form.showPhone,
         pin: form.pin,
+        phoneVisible: form.phoneVisible,
       });
     } catch (err) {
       setError(err.message);
@@ -296,11 +296,15 @@ export default function ListingForm({ initial = EMPTY_FORM, initialImages = [], 
             <small className="hint">{form.description.length} / 4000</small>
           </label>
           <label className="switch">
-            <input type="checkbox" checked={form.showPhone} onChange={(e) => setForm({ ...form, showPhone: e.target.checked })} />
+            <input type="checkbox" checked={form.phoneVisible} onChange={(e) => setForm({ ...form, phoneVisible: e.target.checked })} />
             <span className="switch-ui" aria-hidden="true" />
             {t('Show my phone number on this ad')}
           </label>
-          {!form.showPhone && <p className="muted small-text">{t('Buyers will only be able to reach you by chat.')}</p>}
+          <p className="muted small-text">
+            {form.phoneVisible
+              ? t('Logged-in buyers can see your number on this ad.')
+              : `🔒 ${t('Hidden. Buyers message you in chat and can ask for your number; you decide whether to share it.')}`}
+          </p>
         </section>
 
         {error && <p className="error">{error}</p>}
