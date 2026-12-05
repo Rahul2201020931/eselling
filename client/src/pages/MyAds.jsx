@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useI18n } from '../i18n.jsx';
-import { adState, daysLeft, formatPrice } from '../format.js';
+import { adState, daysLeft, formatPrice, imgUrl } from '../format.js';
 import ListingCard from '../components/ListingCard.jsx';
 import Icon from '../components/Icon.jsx';
 
@@ -43,7 +43,7 @@ function AdRow({ ad, onChange }) {
   return (
     <div className="ad-row">
       <Link to={`/listings/${ad._id}`} className="ad-thumb">
-        {ad.images?.[0] ? <img src={ad.images[0].url} alt="" /> : <div className="noimg" />}
+        {ad.images?.[0] ? <img src={imgUrl(ad.images[0].url, 200)} alt="" loading="lazy" decoding="async" /> : <div className="noimg" />}
       </Link>
       <div className="ad-main">
         <Link to={`/listings/${ad._id}`} className="ad-title">

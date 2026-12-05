@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { User, publicUser } from '../models/User.js';
 import { clearAuthCookie, requireAuth, setAuthCookie } from '../middleware/auth.js';
 import { socialEnabled } from '../config/passport.js';
+import { DISTRICTS } from '../constants.js';
 
 const router = Router();
 
@@ -26,6 +27,12 @@ const profileSchema = z.object({
     .trim()
     .regex(/^\+?[0-9\- ]{7,15}$/, 'Enter a valid phone number')
     .optional(),
+  // Only photos uploaded through our Cloudinary account, or '' to remove the photo.
+  avatar: z
+    .union([z.literal(''), z.string().trim().url().max(500).refine((u) => u.startsWith('https://res.cloudinary.com/'), 'Upload the photo from this page')])
+    .optional(),
+  bio: z.string().trim().max(300).optional(),
+  district: z.union([z.literal(''), z.enum(DISTRICTS)]).optional(),
 });
 
 router.post('/register', async (req, res) => {
@@ -63,7 +70,7 @@ router.get('/me', requireAuth, (req, res) => res.json(publicUser(req.user)));
 
 router.patch('/me', requireAuth, async (req, res) => {
   const updates = profileSchema.parse(req.body);
-  Object.assign(req.user, updates);
+  for (const [key, value] of Object.entries(updates)) req.user[key] = value === '' ? undefined : value;
   await req.user.save();
   res.json(publicUser(req.user));
 });

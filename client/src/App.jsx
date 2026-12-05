@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { initials } from './format.js';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { useData } from './data.jsx';
@@ -17,6 +16,7 @@ import Notifications from './pages/Notifications.jsx';
 import SellerProfile from './pages/SellerProfile.jsx';
 import Info from './pages/Info.jsx';
 import Icon from './components/Icon.jsx';
+import Avatar from './components/Avatar.jsx';
 
 // Name, avatar and the account links in one small menu, so Log out is not a top-level link.
 function AccountMenu() {
@@ -33,7 +33,7 @@ function AccountMenu() {
   return (
     <span className="menu-wrap" ref={ref}>
       <button className="account-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t('Account')}>
-        <span className="avatar small">{initials(user.name)}</span>
+        <Avatar name={user.name} src={user.avatar} size="small" />
         {user.name.split(' ')[0]} ▾
       </button>
       {open && (
@@ -138,7 +138,7 @@ function TabBar() {
         {t('My ads')}
       </NavLink>
       <NavLink to={user ? '/profile' : '/login'}>
-        <Icon name="user" />
+        {user?.avatar ? <Avatar name={user.name} src={user.avatar} className="tab-avatar" /> : <Icon name="user" />}
         {user ? t('Account') : t('Log in')}
       </NavLink>
     </nav>

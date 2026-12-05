@@ -48,3 +48,14 @@ export function recentListings() {
     return [];
   }
 }
+
+// Cloudinary serves the original photo (often several MB from a phone camera) unless
+// the URL asks for a smaller copy. This adds a resize, automatic format (WebP/AVIF)
+// and automatic quality, so a card loads a ~30 KB image instead of the full file.
+// Non-Cloudinary URLs (demo SVGs, Google avatars) are returned unchanged.
+export function imgUrl(url, width) {
+  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url;
+  const dpr = typeof window !== 'undefined' && window.devicePixelRatio > 1 ? 2 : 1;
+  const w = Math.round(width * dpr);
+  return url.replace('/upload/', `/upload/f_auto,q_auto,c_limit,w_${w}/`);
+}

@@ -25,11 +25,31 @@ export const api = {
   del: (path) => request(path, { method: 'DELETE' }),
 };
 
+// Phone photos are often 4000px and 3-8 MB. Shrink them in the browser first so the
+// upload is quick on mobile data and the stored original stays small.
+async function shrinkImage(file, maxSide = 1600, quality = 0.82) {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 500 * 1024) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    return blob && blob.size < file.size ? blob : file;
+  } catch {
+    return file; // older browsers: upload the original
+  }
+}
+
 // Upload one image straight to Cloudinary using a signature from our server.
-export async function uploadImage(file) {
-  const sig = await api.post('/uploads/sign');
+export async function uploadImage(file, { maxSide } = {}) {
+  const [sig, small] = await Promise.all([api.post('/uploads/sign'), shrinkImage(file, maxSide)]);
   const form = new FormData();
-  form.append('file', file);
+  form.append('file', small);
   form.append('api_key', sig.apiKey);
   form.append('timestamp', sig.timestamp);
   form.append('signature', sig.signature);

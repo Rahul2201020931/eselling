@@ -10,6 +10,8 @@ const userSchema = new mongoose.Schema(
     facebookId: { type: String, unique: true, sparse: true },
     phone: { type: String, trim: true },
     avatar: String,
+    bio: { type: String, trim: true, maxlength: 300 },
+    district: { type: String, trim: true },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     isBanned: { type: Boolean, default: false },
   },
@@ -26,6 +28,10 @@ export function publicUser(u) {
     email: u.email,
     phone: u.phone,
     avatar: u.avatar,
+    bio: u.bio,
+    district: u.district,
     role: u.role,
+    createdAt: u.createdAt,
+    providers: { google: !!u.googleId, facebook: !!u.facebookId },
   };
 }

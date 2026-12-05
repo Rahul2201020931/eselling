@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n.jsx';
-import { initials, timeAgo } from '../format.js';
+import { timeAgo } from '../format.js';
+import Avatar from '../components/Avatar.jsx';
 import ListingCard from '../components/ListingCard.jsx';
 import Stars from '../components/Stars.jsx';
 
@@ -59,12 +60,14 @@ export default function SellerProfile() {
   return (
     <>
       <div className="profile-head">
-        <span className="avatar big">{initials(profile.name)}</span>
+        <Avatar name={profile.name} src={profile.avatar} size="big" />
         <div>
           <h1>{profile.name}</h1>
           <p className="muted">
+            {profile.district && <>📍 {profile.district} · </>}
             {t('Member since')} {new Date(profile.memberSince).toLocaleDateString()}
           </p>
+          {profile.bio && <p className="profile-bio">{profile.bio}</p>}
           <div className="badges">
             {profile.trusted && <span className="badge trusted">✓ {t('Trusted seller')}</span>}
             {profile.badges.phoneAdded && <span className="badge">Phone added</span>}
@@ -112,7 +115,7 @@ export default function SellerProfile() {
         {reviews.length === 0 && <p className="muted">No reviews yet.</p>}
         {reviews.map((r) => (
           <div key={r._id} className="review">
-            <span className="avatar">{initials(r.reviewer?.name)}</span>
+            <Avatar name={r.reviewer?.name} src={r.reviewer?.avatar} />
             <div>
               <strong>{r.reviewer?.name ?? 'Deleted user'}</strong> <Stars value={r.rating} />
               <small className="muted"> {timeAgo(r.createdAt)}</small>

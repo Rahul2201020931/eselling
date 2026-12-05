@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useData } from '../data.jsx';
 import { useI18n } from '../i18n.jsx';
-import { recentListings } from '../format.js';
+import { recentListings, imgUrl } from '../format.js';
 import { detectPosition, loadLocation, nearestDistrict, saveLocation } from '../location.js';
 import DistrictSelect from '../components/DistrictSelect.jsx';
 import ListingCard from '../components/ListingCard.jsx';
@@ -468,7 +468,7 @@ export default function Home() {
           <div className="strip">
             {recent.map((r) => (
               <Link key={r._id} to={`/listings/${r._id}`} className="mini">
-                {r.images?.[0] ? <img src={r.images[0].url} alt="" /> : <div className="noimg" />}
+                {r.images?.[0] ? <img src={imgUrl(r.images[0].url, 200)} alt="" loading="lazy" decoding="async" /> : <div className="noimg" />}
                 <span>{r.title}</span>
               </Link>
             ))}

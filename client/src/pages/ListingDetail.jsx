@@ -4,7 +4,8 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useData } from '../data.jsx';
 import { useI18n } from '../i18n.jsx';
-import { adState, daysLeft, formatPrice, initials, rememberListing, timeAgo } from '../format.js';
+import { adState, daysLeft, formatPrice, imgUrl, rememberListing, timeAgo } from '../format.js';
+import Avatar from '../components/Avatar.jsx';
 import HeartButton from '../components/HeartButton.jsx';
 import ListingCard from '../components/ListingCard.jsx';
 import ShareButtons from '../components/ShareButtons.jsx';
@@ -128,7 +129,7 @@ export default function ListingDetail() {
         ) : (
           <>
             <div className="photo-frame">
-              <img className="main-photo" src={listing.images[photo]?.url} alt={listing.title} />
+              <img className="main-photo" src={imgUrl(listing.images[photo]?.url, 1000)} alt={listing.title} fetchpriority="high" />
               <button type="button" className="photo-back" onClick={() => navigate(-1)} aria-label={t('Back')}>
                 <Icon name="back" />
               </button>
@@ -142,7 +143,7 @@ export default function ListingDetail() {
               <div className="thumbs">
                 {listing.images.map((img, i) => (
                   <button key={img.url} type="button" className={`thumb-btn ${i === photo ? 'on' : ''}`} onClick={() => setPhoto(i)}>
-                    <img src={img.url} alt="" />
+                    <img src={imgUrl(img.url, 120)} alt="" loading="lazy" decoding="async" />
                   </button>
                 ))}
               </div>
@@ -223,7 +224,7 @@ export default function ListingDetail() {
 
         {listing.seller && (
           <Link to={`/u/${listing.seller._id}`} className="seller-card">
-            <span className="avatar">{initials(listing.seller.name)}</span>
+            <Avatar name={listing.seller.name} src={listing.seller.avatar} />
             <span>
               <strong>{listing.seller.name}</strong>
               <br />

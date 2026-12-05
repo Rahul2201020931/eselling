@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { uploadImage } from '../api.js';
+import { imgUrl } from '../format.js';
 import { useData } from '../data.jsx';
 import { useI18n } from '../i18n.jsx';
 import DistrictSelect from './DistrictSelect.jsx';
@@ -79,10 +80,9 @@ export default function ListingForm({ initial = EMPTY_FORM, initialImages = [], 
     setError('');
     setBusy(true);
     try {
-      const uploaded = [];
-      for (const file of [...e.target.files].slice(0, 8 - images.length)) {
-        uploaded.push(await uploadImage(file));
-      }
+      // Upload in parallel: several photos finish in about the time of one.
+      const files = [...e.target.files].slice(0, 8 - images.length);
+      const uploaded = await Promise.all(files.map((file) => uploadImage(file)));
       setImages([...images, ...uploaded]);
     } catch (err) {
       setError(err.message);
@@ -150,7 +150,7 @@ export default function ListingForm({ initial = EMPTY_FORM, initialImages = [], 
           <div className="photo-grid">
             {images.map((img, i) => (
               <div className="thumb" key={img.url}>
-                <img src={img.url} alt="" />
+                <img src={imgUrl(img.url, 200)} alt="" />
                 {i === 0 ? (
                   <span className="thumb-cover">{t('Cover')}</span>
                 ) : (

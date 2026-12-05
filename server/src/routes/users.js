@@ -34,6 +34,8 @@ router.get('/:id', loadUser, async (req, res) => {
     _id: u._id,
     name: u.name,
     avatar: u.avatar,
+    bio: u.bio,
+    district: u.district,
     memberSince: u.createdAt,
     ...stats,
     blockedByMe: blocked,

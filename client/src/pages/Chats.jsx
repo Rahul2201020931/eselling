@@ -4,7 +4,8 @@ import { api, uploadImage } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useData } from '../data.jsx';
 import { useI18n } from '../i18n.jsx';
-import { formatPrice, initials, timeAgo } from '../format.js';
+import { formatPrice, imgUrl, timeAgo } from '../format.js';
+import Avatar from '../components/Avatar.jsx';
 import Icon from '../components/Icon.jsx';
 
 const clock = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -25,14 +26,6 @@ const safetyDismissed = () => {
   }
 };
 
-function Avatar({ name, online }) {
-  return (
-    <span className="avatar">
-      {initials(name)}
-      {online && <span className="online-dot" title="Online" />}
-    </span>
-  );
-}
 
 function Inbox({ activeId }) {
   const { t } = useI18n();
@@ -97,11 +90,11 @@ function Inbox({ activeId }) {
           <Link to={`/chats/${c.id}`} className={`inbox-row ${c.id === activeId ? 'on' : ''}`}>
             {c.listing?.image ? (
               <span className="inbox-thumb">
-                <img src={c.listing.image} alt="" />
+                <img src={imgUrl(c.listing.image, 100)} alt="" loading="lazy" />
                 {c.other.online && <span className="online-dot" title="Online" />}
               </span>
             ) : (
-              <Avatar name={c.other.name} online={c.other.online} />
+              <Avatar name={c.other.name} src={c.other.avatar} online={c.other.online} />
             )}
             <span className="inbox-text">
               <span className="inbox-top">
@@ -313,7 +306,7 @@ function Conversation({ id }) {
         <Link to="/chats" className="back" aria-label={t('Back')}>
           ←
         </Link>
-        <Avatar name={info.other.name} online={info.other.online} />
+        <Avatar name={info.other.name} src={info.other.avatar} online={info.other.online} />
         <div className="conv-title">
           <Link to={`/u/${info.other._id}`}>
             <strong>{info.other.name}</strong>
@@ -353,7 +346,7 @@ function Conversation({ id }) {
 
       {info.listing && (
         <Link to={`/listings/${info.listing._id}`} className="conv-ad">
-          {info.listing.image ? <img src={info.listing.image} alt="" /> : <span className="noimg" />}
+          {info.listing.image ? <img src={imgUrl(info.listing.image, 100)} alt="" /> : <span className="noimg" />}
           <span>
             <strong className="conv-ad-title">{info.listing.title}</strong>
             <small>{formatPrice(info.listing.price)}</small>
@@ -425,7 +418,7 @@ function Conversation({ id }) {
                   <div className={`bubble ${m.type === 'image' ? 'photo' : ''}`}>
                     {m.type === 'image' && (
                       <a href={m.imageUrl} target="_blank" rel="noreferrer">
-                        <img src={m.imageUrl} alt={t('Photo')} loading="lazy" />
+                        <img src={imgUrl(m.imageUrl, 400)} alt={t('Photo')} loading="lazy" />
                       </a>
                     )}
                     {m.text && <span>{m.text}</span>}

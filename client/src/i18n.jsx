@@ -2,6 +2,27 @@ import { createContext, useContext, useState } from 'react';
 
 // English text is the key. Anything missing from this list simply stays in English.
 const NE = {
+  // account page
+  'Profile photo': 'प्रोफाइल फोटो',
+  'About you': 'तपाईंको बारेमा',
+  'Change photo': 'फोटो बदल्नुहोस्',
+  'Add a photo': 'फोटो थप्नुहोस्',
+  'Remove photo': 'फोटो हटाउनुहोस्',
+  'Uploading...': 'अपलोड हुँदैछ...',
+  'Complete your profile': 'आफ्नो प्रोफाइल पूरा गर्नुहोस्',
+  'Personal details': 'व्यक्तिगत विवरण',
+  'Choose your district': 'आफ्नो जिल्ला छान्नुहोस्',
+  'Shown on your public profile': 'तपाईंको सार्वजनिक प्रोफाइलमा देखिन्छ',
+  'Saving...': 'सेभ हुँदैछ...',
+  'Logged in with': 'लग इन विधि',
+  'Phone added': 'फोन थपिएको',
+  'Email added': 'इमेल थपिएको',
+  'No ratings yet': 'अहिलेसम्म मूल्याङ्कन छैन',
+  'Blocked people': 'ब्लक गरिएका व्यक्तिहरू',
+  'See how your public profile looks': 'तपाईंको सार्वजनिक प्रोफाइल हेर्नुहोस्',
+  'The photo is too big (max 10 MB)': 'फोटो धेरै ठूलो छ (अधिकतम १० MB)',
+  'Buyers reply faster to sellers with a photo, phone number and a short introduction.': 'फोटो, फोन नम्बर र छोटो परिचय भएका बिक्रेतालाई खरिदकर्ताले छिटो जवाफ दिन्छन्।',
+  'For example: I sell phones and laptops in Kathmandu. Meet-ups near New Road.': 'उदाहरण: म काठमाडौंमा फोन र ल्यापटप बेच्छु। न्यूरोड नजिक भेट्न सकिन्छ।',
   // navigation
   'Post an ad': 'विज्ञापन राख्नुहोस्',
   'My ads': 'मेरा विज्ञापन',
