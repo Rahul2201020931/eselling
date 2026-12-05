@@ -3,6 +3,8 @@ import { createContext, useContext, useState } from 'react';
 // English text is the key. Anything missing from this list simply stays in English.
 const NE = {
   // account page
+  'Cancel': 'रद्द गर्नुहोस्',
+  'Not added': 'थपिएको छैन',
   'Profile photo': 'प्रोफाइल फोटो',
   'About you': 'तपाईंको बारेमा',
   'Change photo': 'फोटो बदल्नुहोस्',

@@ -195,7 +195,7 @@ router.get('/suggest', async (req, res) => {
 
 // The logged-in seller's own ads (every status except removed) with simple statistics.
 router.get('/mine', requireAuth, async (req, res) => {
-  const items = await Listing.find({ seller: req.user._id, status: { $ne: 'removed' } }).sort({ createdAt: -1 });
+  const items = await Listing.find({ seller: req.user._id, status: { $ne: 'removed' } }).sort({ createdAt: -1 }).lean();
   const ids = items.map((i) => i._id);
   const [favs, chats] = await Promise.all([
     Favorite.aggregate([{ $match: { listing: { $in: ids } } }, { $group: { _id: '$listing', n: { $sum: 1 } } }]),

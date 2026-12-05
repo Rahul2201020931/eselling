@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { io } from 'socket.io-client';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
 
@@ -9,7 +8,14 @@ const DataContext = createContext(null);
 // and the live connection that delivers chat messages instantly.
 export function DataProvider({ children }) {
   const { user } = useAuth();
-  const [meta, setMeta] = useState(null);
+  // Menus and forms need these lists; show the last copy at once, then refresh it.
+  const [meta, setMeta] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('meta') || 'null');
+    } catch {
+      return null;
+    }
+  });
   const [favIds, setFavIds] = useState(() => new Set());
   const [unreadChats, setUnreadChats] = useState(0);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
@@ -20,7 +26,17 @@ export function DataProvider({ children }) {
   const timer = useRef(null);
 
   useEffect(() => {
-    api.get('/meta').then(setMeta).catch(() => {});
+    api
+      .get('/meta')
+      .then((m) => {
+        setMeta(m);
+        try {
+          localStorage.setItem('meta', JSON.stringify(m));
+        } catch {
+          // storage full or blocked: fine, it is only a cache
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const refreshCounts = useCallback(async () => {
@@ -52,21 +68,28 @@ export function DataProvider({ children }) {
   // One live connection per logged-in user. If it cannot connect, pages fall back to polling.
   useEffect(() => {
     if (!userId) return undefined;
-    const s = io({ path: '/api/socket.io', withCredentials: true });
-    s.on('connect', () => setLive(true));
-    s.on('disconnect', () => setLive(false));
-    s.on('message', ({ conversationId, senderName, message }) => {
-      refreshRef.current();
-      if (String(message.sender) === String(userId)) return;
-      // A small pop-up, unless that chat is already open on screen.
-      if (window.location.pathname !== `/chats/${conversationId}`) {
-        const text = message.type === 'image' ? '📷 Photo' : message.type === 'offer' ? `Offer: Rs. ${message.offerAmount}` : message.text;
-        setToast({ id: message._id, title: senderName || 'New message', text, link: `/chats/${conversationId}` });
-      }
+    // Visitors who are not logged in never download the live-chat library.
+    let s = null;
+    let cancelled = false;
+    import('socket.io-client').then(({ io }) => {
+      if (cancelled) return;
+      s = io({ path: '/api/socket.io', withCredentials: true });
+      s.on('connect', () => setLive(true));
+      s.on('disconnect', () => setLive(false));
+      s.on('message', ({ conversationId, senderName, message }) => {
+        refreshRef.current();
+        if (String(message.sender) === String(userId)) return;
+        // A small pop-up, unless that chat is already open on screen.
+        if (window.location.pathname !== `/chats/${conversationId}`) {
+          const text = message.type === 'image' ? '📷 Photo' : message.type === 'offer' ? `Offer: Rs. ${message.offerAmount}` : message.text;
+          setToast({ id: message._id, title: senderName || 'New message', text, link: `/chats/${conversationId}` });
+        }
+      });
+      setSocket(s);
     });
-    setSocket(s);
     return () => {
-      s.close();
+      cancelled = true;
+      s?.close();
       setSocket(null);
       setLive(false);
     };

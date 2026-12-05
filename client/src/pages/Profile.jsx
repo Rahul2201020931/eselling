@@ -19,6 +19,7 @@ export default function Profile() {
   const [bio, setBio] = useState(user.bio || '');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const [stats, setStats] = useState(null);
@@ -40,12 +41,24 @@ export default function Profile() {
       if (phone) body.phone = phone;
       setUser(await api.patch('/auth/me', body));
       setMessage(t('Saved'));
+      setEditing(false);
     } catch (err) {
       setMessage(err.message);
     } finally {
       setSaving(false);
     }
   };
+
+  const startEdit = () => {
+    setName(user.name);
+    setPhone(user.phone || '');
+    setDistrict(user.district || '');
+    setBio(user.bio || '');
+    setMessage('');
+    setEditing(true);
+  };
+  const changed =
+    name !== user.name || phone !== (user.phone || '') || district !== (user.district || '') || bio !== (user.bio || '');
 
   const changePhoto = async (file) => {
     if (!file) return;
@@ -169,39 +182,69 @@ export default function Profile() {
         </section>
       )}
 
-      <form className="account-card form" onSubmit={save}>
-        <h2>{t('Personal details')}</h2>
-        <label>
-          {t('Name')}
-          <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} />
-        </label>
-        <label>
-          {t('Phone number')}
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98XXXXXXXX" inputMode="tel" />
-        </label>
-        <p className="muted small-text">Shown only to logged-in users, and only on ads where you keep "Show my phone number" ticked. Buyers can always reach you by chat.</p>
-        <label>
-          {t('District')}
-          <DistrictSelect value={district} onChange={setDistrict} allLabel={t('Choose your district')} />
-        </label>
-        <label>
-          {t('About you')}
-          <textarea
-            rows={3}
-            value={bio}
-            onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))}
-            maxLength={BIO_MAX}
-            placeholder={t('For example: I sell phones and laptops in Kathmandu. Meet-ups near New Road.')}
-          />
-          <small className="muted">
-            {bio.length}/{BIO_MAX} · {t('Shown on your public profile')}
-          </small>
-        </label>
-        {message && <p className="notice">{message}</p>}
-        <button type="submit" disabled={saving}>
-          {saving ? t('Saving...') : t('Save')}
-        </button>
-      </form>
+      <section className="account-card">
+        <div className="card-head">
+          <h2>{t('Personal details')}</h2>
+          {!editing && (
+            <button type="button" className="secondary small" onClick={startEdit}>
+              {t('Edit')}
+            </button>
+          )}
+        </div>
+        {editing ? (
+          <form className="form" onSubmit={save}>
+            <label>
+              {t('Name')}
+              <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} />
+            </label>
+            <label>
+              {t('Phone number')}
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98XXXXXXXX" inputMode="tel" />
+            </label>
+            <p className="muted small-text">Shown only to logged-in users, and only on ads where you keep "Show my phone number" ticked. Buyers can always reach you by chat.</p>
+            <label>
+              {t('District')}
+              <DistrictSelect value={district} onChange={setDistrict} allLabel={t('Choose your district')} />
+            </label>
+            <label>
+              {t('About you')}
+              <textarea
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))}
+                maxLength={BIO_MAX}
+                placeholder={t('For example: I sell phones and laptops in Kathmandu. Meet-ups near New Road.')}
+              />
+              <small className="muted">
+                {bio.length}/{BIO_MAX} · {t('Shown on your public profile')}
+              </small>
+            </label>
+            {message && <p className="notice error">{message}</p>}
+            <div className="form-actions">
+              <button type="submit" disabled={saving || !changed}>
+                {saving ? t('Saving...') : t('Save')}
+              </button>
+              <button type="button" className="secondary" onClick={() => setEditing(false)} disabled={saving}>
+                {t('Cancel')}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <dl className="account-info">
+              <dt>{t('Name')}</dt>
+              <dd>{user.name}</dd>
+              <dt>{t('Phone number')}</dt>
+              <dd>{user.phone || <span className="muted">{t('Not added')}</span>}</dd>
+              <dt>{t('District')}</dt>
+              <dd>{user.district || <span className="muted">{t('Not added')}</span>}</dd>
+              <dt>{t('About you')}</dt>
+              <dd className="profile-bio">{user.bio || <span className="muted">{t('Not added')}</span>}</dd>
+            </dl>
+            {message && <p className="notice">{message}</p>}
+          </>
+        )}
+      </section>
 
       <section className="account-card">
         <h2>{t('Account')}</h2>

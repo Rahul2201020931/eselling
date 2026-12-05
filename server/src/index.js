@@ -2,6 +2,7 @@ import 'dotenv/config';
 import http from 'node:http';
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
@@ -40,6 +41,8 @@ const app = express();
 app.set('trust proxy', 1); // Render and Vercel sit in front of the server
 
 app.use(helmet({ crossOriginResourcePolicy: false }));
+// gzip JSON responses: ad lists shrink to about a fifth, which matters on mobile data.
+app.use(compression());
 app.use(cors({ origin: process.env.PUBLIC_URL, credentials: true }));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
@@ -57,7 +60,7 @@ app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 // Lists the client uses to build its menus and forms, so they live in one place.
 app.get('/api/meta', (_req, res) =>
-  res.json({
+  res.set('Cache-Control', 'public, max-age=3600').json({
     categories: Object.keys(CATEGORY_TREE),
     categoryTree: CATEGORY_TREE,
     conditions: CONDITIONS,

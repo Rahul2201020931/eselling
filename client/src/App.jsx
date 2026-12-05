@@ -1,20 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { useData } from './data.jsx';
 import { useI18n } from './i18n.jsx';
 import Home from './pages/Home.jsx';
-import ListingDetail from './pages/ListingDetail.jsx';
-import PostAd from './pages/PostAd.jsx';
-import Login from './pages/Login.jsx';
-import Profile from './pages/Profile.jsx';
-import MyAds from './pages/MyAds.jsx';
-import Admin from './pages/Admin.jsx';
-import EditAd from './pages/EditAd.jsx';
-import Chats from './pages/Chats.jsx';
-import Notifications from './pages/Notifications.jsx';
-import SellerProfile from './pages/SellerProfile.jsx';
-import Info from './pages/Info.jsx';
+
+// Every page except Home is downloaded only when it is first opened, so the first
+// screen loads less JavaScript. Ad pages are fetched early because people open them most.
+const loadListingDetail = () => import('./pages/ListingDetail.jsx');
+const ListingDetail = lazy(loadListingDetail);
+const PostAd = lazy(() => import('./pages/PostAd.jsx'));
+const Login = lazy(() => import('./pages/Login.jsx'));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const MyAds = lazy(() => import('./pages/MyAds.jsx'));
+const Admin = lazy(() => import('./pages/Admin.jsx'));
+const EditAd = lazy(() => import('./pages/EditAd.jsx'));
+const Chats = lazy(() => import('./pages/Chats.jsx'));
+const Notifications = lazy(() => import('./pages/Notifications.jsx'));
+const SellerProfile = lazy(() => import('./pages/SellerProfile.jsx'));
+const Info = lazy(() => import('./pages/Info.jsx'));
+
+// After the first screen has loaded, quietly fetch the ad page in the background.
+if (typeof window !== 'undefined') {
+  const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
+  window.addEventListener('load', () => idle(() => loadListingDetail().catch(() => {})), { once: true });
+}
 import Icon from './components/Icon.jsx';
 import Avatar from './components/Avatar.jsx';
 
@@ -211,6 +221,7 @@ export default function App() {
       <ScrollToTop />
       <Header />
       <main className={`container ${pathname.startsWith('/chats') ? 'chat-page' : ''}`}>
+        <Suspense fallback={<p className="muted page-loading">Loading...</p>}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/listings/:id" element={<ListingDetail />} />
@@ -227,6 +238,7 @@ export default function App() {
           <Route path="/admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
+        </Suspense>
       </main>
       {!pathname.startsWith('/chats') && <Footer />}
       {/* Forms that have their own bottom button, and login, do not need the tab bar */}
